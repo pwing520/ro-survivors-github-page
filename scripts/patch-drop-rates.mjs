@@ -12,9 +12,10 @@
 // Festival gacha Boss-card rates 1/2/2% -> 5/8/10%.
 // Gear quality weights: unchanged (upstream 55/25/13/6.6/1.5/0; the earlier
 // boost to 40/25/18/10/5/2 was reverted at the owner's request).
-// Louyang festival: solo hidden boss (dark_snake_lord) chance 20% -> 75%
+// Louyang festival: solo hidden boss (dark_snake_lord) chance 20% -> 10%
 // (incense still 100%, party still always spawns via partyRareRoll), and
-// festival balls drop x5 (festival/white-lady/snake-lord balls alike).
+// festival balls drop a random 1-3 per award (festival/white-lady/
+// snake-lord balls alike).
 //
 // If upstream renames/restructures these minified anchors, this throws during
 // staging instead of silently shipping the old rates; update the anchors here.
@@ -89,11 +90,12 @@ function patchMainBundle(text) {
     /const localFestivalCardRates=\[\.01,\.02,\.02\]/g,
     "const localFestivalCardRates=[.05,.08,.10]",
     "festival gacha card rates");
-  // Festival balls x5: seasonBall is the single ball-drop entry point
-  // (sR maps each festival boss to ball 0/1/2; the rice-cake/spring-rabbit
-  // group still yields one award, now of 5). Each runBalls entry credits one
-  // ball material at run end (io()), so pushing 5 entries and dropping 5
-  // pickups makes the actual payout 5x for every ball type, solo and party
+  // Festival balls random 1-3: seasonBall is the single ball-drop entry
+  // point (sR maps each festival boss to ball 0/1/2; the rice-cake/
+  // spring-rabbit group still yields one award, now of 1-3). Each runBalls
+  // entry credits one ball material at run end (io()), so pushing `count`
+  // entries and dropping `count` pickups makes the payout random 1-3 for
+  // every ball type, solo and party
   // (the party ledger syncs runBalls by count). Non-local (server-loot) runs
   // keep the original single visual, since the server credits those balls.
   text = replaceOnce(
@@ -103,11 +105,11 @@ function patchMainBundle(text) {
     '  if(!this.script.season)return;\n' +
     '  const ball=sR[enemy.def.id];\n' +
     '  if(ball===undefined||enemy.def.group&&this.bosses.some(b=>b!==enemy&&!b.dead&&b.def.group===enemy.def.group))return;\n' +
-    '  const count=this.localStageLoot?5:1;\n' +
+    '  const count=this.localStageLoot?1+Math.floor(Math.random()*3):1;\n' +
     '  if(this.localStageLoot&&!(this.standaloneParty&&this.coop?.replica&&this.partyFestivalSynced))for(let i=0;i<count;i++)this.runBalls.push(ball);\n' +
     '  for(let i=0;i<count;i++)this.dropPickup("ball",enemy.x+(i-(count-1)/2)*18,enemy.y+10,ball);\n' +
     '}',
-    "festival balls x5 seasonBall()");
+    "festival balls random 1-3 seasonBall()");
   // Simple/easy gear quality weights left at upstream [55,25,13,6.6,1.5,0];
   // the earlier boost was reverted.
   return text;
@@ -135,14 +137,14 @@ function patchSoulLinker(text) {
     /e\.zeny\+=Math\.round\(\(1\+ie\(e,"greedZeny"\)\)\*e\.stats\.zenyMult\)/g,
     'e.zeny+=Math.round(3*(1+ie(e,"greedZeny"))*e.stats.zenyMult)',
     "zeny x3 greedZeny skill");
-  // Louyang hidden boss: solo dark_snake_lord chance 20% -> 75%. This is
+  // Louyang hidden boss: solo dark_snake_lord chance 20% -> 10%. This is
   // the m.rare.chance read by the solo roll (incense overrides it with
   // incenseChance=1) and by the festival NPC text, so the displayed rate
   // updates too. Party runs ignore it (partyRareRoll always adds the boss).
   text = replaceOnce(
     text,
     /rare:\{id:"dark_snake_lord",t:846,chance:\.2\}/g,
-    'rare:{id:"dark_snake_lord",t:846,chance:.75}',
+    'rare:{id:"dark_snake_lord",t:846,chance:.1}',
     "louyang hidden boss chance");
   // Quality definition weights left at upstream (Legendary 1.5, Relic 0);
   // the earlier boost was reverted.
@@ -169,7 +171,8 @@ export function patchDropRates(gameRoot) {
   if (main !== 1 || soul !== 1) {
     throw new Error(`patch-drop-rates: expected 1 main + 1 soul_linker bundle, found ${main}/${soul}`);
   }
-  // Festival balls x5 makes a full Louyang ledger 35 entries (7 awards x 5),
+  // Festival balls random 1-3 makes a full Louyang ledger at most 21
+  // entries (7 awards x 3),
   // over the party sync/protocol validation cap of 32, which would reject
   // the whole ledger packet. Raise both staged caps to 160 (headroom for
   // future awards); the checked-in standalone files stay untouched.
