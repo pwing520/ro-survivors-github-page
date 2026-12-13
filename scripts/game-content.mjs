@@ -2,8 +2,8 @@ import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 
 export const GAME_DIRECTORY="ro-survivors-frontend-2026-12-02";
-// Staging fills in sw.js from this script, so changing it changes the published site.
-export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py"];
+// These staging scripts transform the published site, so changing them republishes it.
+export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py","scripts/patch-drop-rates.mjs","scripts/stage-pages.mjs"];
 
 // Match the files staged by stage-pages.mjs, including removals and renamed assets.
 export function gameFingerprint(entries){
