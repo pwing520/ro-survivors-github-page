@@ -10,6 +10,9 @@
 // per kind ("ro-survivors.pity.v1"), so they survive across runs/devices only
 // on the same browser (not part of cloud save).
 // EXP and zeny gains x3 (solo and co-op; see gainExp / dropPickup anchors).
+// Festival gacha Boss-card rates 1/2/2% -> 5/8/10%.
+// Simple gear quality weights 55/25/13/6.6/1.5/0 -> 40/25/18/10/5/2
+// (Legendary and Relic much more common; Relic no longer impossible).
 //
 // If upstream renames/restructures these minified anchors, this throws during
 // staging instead of silently shipping the old rates; update the anchors here.
@@ -33,6 +36,16 @@ function replaceOnce(text, pattern, replacement, label) {
   if (!matches || matches.length !== 1) {
     throw new Error(
       `patch-drop-rates: expected exactly 1 match for ${label}, found ${matches?.length ?? 0}. ` +
+      `Upstream bundle changed; update scripts/patch-drop-rates.mjs anchors.`);
+  }
+  return text.replace(pattern, replacement);
+}
+
+function replaceAllCounted(text, pattern, replacement, label, expected) {
+  const matches = text.match(pattern);
+  if (!matches || matches.length !== expected) {
+    throw new Error(
+      `patch-drop-rates: expected ${expected} matches for ${label}, found ${matches?.length ?? 0}. ` +
       `Upstream bundle changed; update scripts/patch-drop-rates.mjs anchors.`);
   }
   return text.replace(pattern, replacement);
@@ -78,6 +91,19 @@ function patchMainBundle(text) {
     /const m=n\*L7\*this\.stats\.zenyMult/g,
     "const m=3*n*L7*this.stats.zenyMult",
     "zeny x3 dropPickup()");
+  // Festival gacha Boss-card rates.
+  text = replaceOnce(
+    text,
+    /const localFestivalCardRates=\[\.01,\.02,\.02\]/g,
+    "const localFestivalCardRates=[.05,.08,.10]",
+    "festival gacha card rates");
+  // Simple/easy gear quality weights (rollGearQuality + rollT3GearQuality easy).
+  text = replaceAllCounted(
+    text,
+    /\[55,25,13,6\.6,1\.5,0\]/g,
+    "[40,25,18,10,5,2]",
+    "gear quality weights",
+    2);
   return text;
 }
 
@@ -114,6 +140,12 @@ function patchSoulLinker(text) {
     /e\.zeny\+=Math\.round\(\(1\+ie\(e,"greedZeny"\)\)\*e\.stats\.zenyMult\)/g,
     'e.zeny+=Math.round(3*(1+ie(e,"greedZeny"))*e.stats.zenyMult)',
     "zeny x3 greedZeny skill");
+  // Quality definition weights (display / other rolls) match the new spread.
+  text = replaceOnce(
+    text,
+    /name:"Legendario",nameF:"Legendaria",cls:"r4",color:16751150,mult:3,baseMult:1\.2,weight:1\.5\},\{name:"Relic",nameF:"Relic",cls:"r5",color:14694735,mult:3,baseMult:1\.2,weight:0\}/g,
+    'name:"Legendario",nameF:"Legendaria",cls:"r4",color:16751150,mult:3,baseMult:1.2,weight:5},{name:"Relic",nameF:"Relic",cls:"r5",color:14694735,mult:3,baseMult:1.2,weight:2}',
+    "quality definition weights");
   return text;
 }
 
