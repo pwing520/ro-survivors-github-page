@@ -1,5 +1,6 @@
-// 每日簽到：雲端登入、選完角色進入廣場後跳出，每天（台灣日期）領一次，
-// 連續 7 天循環。權威在伺服器：claim_daily() RPC 計算日期/連續天數並隨機
+// 每日簽到：雲端登入、選完角色進入廣場後跳出，每天（台灣日期）領一次。
+// 累積簽到不用連續：有領就算一天，隔天忘記不重置，累積到第 7 天領完後
+// 刷新回到第 1 天循環。權威在伺服器：claim_daily() RPC 計算日期/累積天數並隨機
 // 扭蛋數量與第 7 天王卡，寫入 daily_claims（主鍵防重領），前端只套用回傳
 // reward。隨機獎勵在畫面上只寫「？？」，不顯示範圍；王卡只寫「隨機王卡」。
 // 之後想再看簽到頁：找節慶主持人（或卡普拉職員）對話，面板裡有「每日簽到」。
@@ -38,10 +39,15 @@ export function shiftDate(dateStr, days) {
   return dt.toISOString().slice(0, 10);
 }
 export function dailyStatus(claims, today) {
-  const byDate = new Map((claims ?? []).map(c => [c.claim_date, c.streak]));
-  if (byDate.has(today)) return { claimedToday: true, streak: byDate.get(today) };
-  const yesterdayStreak = byDate.get(shiftDate(today, -1));
-  return { claimedToday: false, streak: yesterdayStreak ? yesterdayStreak + 1 : 1 };
+  // 累積天數：以最近一次簽到為準 +1，不看間隔（忘記玩不重置）；
+  // 第 7 天領完後刷新回第 1 天。streak 為循環內累積天數 1~7。
+  const sorted = [...(claims ?? [])].sort((a, b) =>
+    String(b.claim_date).localeCompare(String(a.claim_date)));
+  const latest = sorted[0];
+  if (latest?.claim_date === today) {
+    return { claimedToday: true, streak: ((latest.streak - 1) % 7) + 1 };
+  }
+  return { claimedToday: false, streak: latest ? (latest.streak % 7) + 1 : 1 };
 }
 export const rewardForStreak = streak => DAILY_REWARDS[(streak - 1) % 7];
 
@@ -160,8 +166,8 @@ async function init() {
       </style>
       <div class="daily-box">
         <div class="daily-title">🎁 每日簽到</div>
-        <p class="daily-sub">今天是連續簽到第 ${status.streak} 天</p>
-        <p class="daily-hint">7 天一循環・點格子看獎勵・？？是隨機獎勵，領了才知道</p>
+        <p class="daily-sub">今天是累積簽到第 ${status.streak} 天</p>
+        <p class="daily-hint">不用連續登入，累積滿 7 天刷新・點格子看獎勵・？？是隨機獎勵，領了才知道</p>
         <div class="daily-grid">${cells}</div>
         <div class="daily-detail" id="daily-detail"></div>
         <div class="daily-reveal" id="daily-reveal"></div>
@@ -227,7 +233,6 @@ async function init() {
     const today = taipeiDate();
     const { data: claims, error } = await client.from("daily_claims")
       .select("claim_date, streak").eq("user_id", user.id)
-      .gte("claim_date", shiftDate(today, -8))
       .order("claim_date", { ascending: false }).limit(9);
     if (error) throw error;
     lastStatus = dailyStatus(claims, today);
