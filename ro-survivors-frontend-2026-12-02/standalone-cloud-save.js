@@ -117,7 +117,9 @@ function validateSave(local, cloud, elapsedHours, allowance = {}) {
 
   const cloudZeny = cloud ? zenyPaths(cloud) : new Map();
   for (const [path, value] of zenyPaths(local)) {
-    checkGain(path, "zeny", value, cloudZeny.get(path));
+    // 交易領到的 zeny 進 account.zeny，給予豁免額度（allowance.zeny）
+    checkGain(path, "zeny", value, cloudZeny.get(path),
+      path === "account.zeny" ? (allowance.zeny ?? 0) : 0);
   }
   return reasons;
 }
@@ -250,34 +252,55 @@ async function init() {
     return data;
   }
 
-  // 全服發放豁免額度：查雲端上次更新之後領過的 grants，合計 payload。
-  // 領取記錄在伺服器（grant_claims），玩家改不了；查不到就當 0（門檻本身寬鬆）。
+  // 全服發放 + 交易領取豁免額度：查雲端上次更新之後領過的 grants 與
+  // trades（完成後領對方物品、拒絕/取消/過期領回託管），合計 payload。
+  // 領取記錄在伺服器（grant_claims / trades.claimed_at），玩家改不了；
+  // 查不到就當 0（門檻本身寬鬆）。
   async function grantAllowance(sinceIso) {
+    const allowance = { kafra: 0, dust: 0, zeny: 0, materials: {}, cards: {}, jewels: {}, gear: 0 };
+    const addPayload = payload => {
+      allowance.kafra += amountOf(payload?.kafra);
+      allowance.dust += amountOf(payload?.dust);
+      allowance.zeny += amountOf(payload?.zeny);
+      for (const field of ["materials", "cards", "jewels"]) {
+        for (const [id, qty] of Object.entries(payload?.[field] ?? {})) {
+          allowance[field][id] = (allowance[field][id] ?? 0) + amountOf(qty);
+        }
+      }
+      if (Array.isArray(payload?.gear)) {
+        for (const entry of payload.gear) allowance.gear += Math.min(99, amountOf(entry?.qty));
+      }
+      if (Array.isArray(payload?.gearEntries)) {
+        allowance.gear += Math.min(50, payload.gearEntries.length);
+      }
+    };
     try {
       const since = sinceIso
         ? new Date(new Date(sinceIso).getTime() - 2 * 60_000).toISOString()
         : "1970-01-01T00:00:00Z";
       const { data: claims, error } = await client.from("grant_claims")
         .select("grant_id").eq("user_id", user.id).gt("claimed_at", since);
-      if (error || !claims?.length) return {};
-      const { data: grants, error: grantsError } = await client.from("grants")
-        .select("payload").in("id", claims.map(claim => claim.grant_id));
-      if (grantsError || !grants?.length) return {};
-      const allowance = { kafra: 0, dust: 0, materials: {}, cards: {}, jewels: {}, gear: 0 };
-      for (const { payload } of grants) {
-        allowance.kafra += amountOf(payload?.kafra);
-        allowance.dust += amountOf(payload?.dust);
-        for (const field of ["materials", "cards", "jewels"]) {
-          for (const [id, qty] of Object.entries(payload?.[field] ?? {})) {
-            allowance[field][id] = (allowance[field][id] ?? 0) + amountOf(qty);
-          }
+      if (!error && claims?.length) {
+        const { data: grants } = await client.from("grants")
+          .select("payload").in("id", claims.map(claim => claim.grant_id));
+        for (const { payload } of grants ?? []) addPayload(payload);
+      }
+      const { data: trades } = await client.from("trades")
+        .select("from_user, to_user, status, offer, counter, offer_claimed_at, counter_claimed_at")
+        .or(`from_user.eq.${user.id},to_user.eq.${user.id}`);
+      for (const trade of trades ?? []) {
+        if (trade.offer_claimed_at && trade.offer_claimed_at > since &&
+            (trade.to_user === user.id ||
+             (trade.from_user === user.id && trade.status !== "completed"))) {
+          addPayload(trade.offer);
         }
-        if (Array.isArray(payload?.gear)) {
-          for (const entry of payload.gear) allowance.gear += Math.min(99, amountOf(entry?.qty));
+        if (trade.from_user === user.id && trade.counter_claimed_at &&
+            trade.counter_claimed_at > since) {
+          addPayload(trade.counter);
         }
       }
       return allowance;
-    } catch { return {}; }
+    } catch { return allowance; }
   }
 
   // knownCloud: reconcile 已抓好的雲端列（null = 雲端還沒有存檔）；undefined = 自己抓
@@ -348,14 +371,16 @@ async function init() {
     if (!user) return;
     try {
       const cloud = await fetchCloud();
-      // claimedGrants 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
-      const cloudClaimed = accountOf(cloud?.data).claimedGrants;
-      if (Array.isArray(cloudClaimed) && cloudClaimed.length) {
-        const account = accountOf(makeSave(readProgress()));
-        const merged = [...new Set([...(account.claimedGrants ?? []), ...cloudClaimed])];
-        if (merged.length !== (account.claimedGrants ?? []).length) {
-          account.claimedGrants = merged;
-          localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+      // claimedGrants / claimedTrades 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
+      for (const field of ["claimedGrants", "claimedTrades"]) {
+        const cloudClaimed = accountOf(cloud?.data)[field];
+        if (Array.isArray(cloudClaimed) && cloudClaimed.length) {
+          const account = accountOf(makeSave(readProgress()));
+          const merged = [...new Set([...(account[field] ?? []), ...cloudClaimed])];
+          if (merged.length !== (account[field] ?? []).length) {
+            account[field] = merged;
+            localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+          }
         }
       }
       const localSave = makeSave(readProgress());
