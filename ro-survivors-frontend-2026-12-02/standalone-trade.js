@@ -195,13 +195,9 @@ background:#fffaf0;flex-wrap:wrap}
 `;
 
 async function init() {
-let config;
-try { config = await (await fetch("./standalone-cloud-config.json")).json();} catch { return;}
-if (!config?.enabled ||!config.supabaseUrl ||!config.publishableKey) return;
-const { createClient} = await import("./vendor/supabase-client.js");
-const client = createClient(config.supabaseUrl, config.publishableKey, {
-auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
-});
+const { getSupabaseClient} = await import("./standalone-supabase.js");
+const client = await getSupabaseClient();
+if (!client) return;
 
 const style = document.createElement("style");
 style.textContent = STYLE;
@@ -236,10 +232,14 @@ tradeButton.onclick = () => void openHome();
 actions.append(tradeButton);
 }
 
-async function fetchTrades() {
+async function fetchTrades(light = false) {
 if (!user) return [];
+// badge 輪詢用輕量欄位（不抓 offer/counter payload）；開啟視窗才抓完整資料
+const columns = light
+? "id, from_user, to_user, from_name, status, offer_claimed_at, counter_claimed_at, expires_at, created_at"
+: "*";
 const { data, error} = await client.from("trades")
-.select("*")
+.select(columns)
 .or(`from_user.eq.${user.id},to_user.eq.${user.id}`)
 .order("created_at", { ascending: false}).limit(100);
 if (error) throw error;
@@ -259,10 +259,17 @@ return null;
 }
 
 let notified = new Set();
-async function refreshBadge(notify = false) {
-if (!user ||!tradeButton) return;
+let notifiedClaims = new Set();
+let badgeRefreshing = false;
+let lastBadgeRefreshAt = 0;
+async function refreshBadge(notify = false, force = false) {
+if (!user ||!tradeButton || badgeRefreshing) return;
+// 節流：reconciled/auth/getSession/每分鐘 timer 會重複觸發，30 秒內只查一次
+if (!force && Date.now() - lastBadgeRefreshAt < 30_000) return;
+badgeRefreshing = true;
+lastBadgeRefreshAt = Date.now();
 try {
-const trades = await fetchTrades();
+const trades = await fetchTrades(true);
 const incoming = trades.filter(t => t.to_user === user.id && t.status === "pending" &&!isExpired(t));
 const claims = trades.filter(t => claimable(t));
 const count = incoming.length + claims.length;
@@ -274,9 +281,14 @@ notified.add(trade.id);
 toast(`🤝 ${trade.from_name} 想跟你交易！點「交易」查看`);
 }
 }
-if (claims.length) toast(`🎁 有 ${claims.length} 筆交易物品待領取，點「交易」領取`);
+const newClaims = claims.filter(trade => !notifiedClaims.has(trade.id));
+if (newClaims.length) {
+for (const trade of newClaims) notifiedClaims.add(trade.id);
+toast(`🎁 有 ${claims.length} 筆交易物品待領取，點「交易」領取`);
+}
 }
 } catch (error) { console.error("Trade badge", error);}
+finally { badgeRefreshing = false;}
 }
 
 // ---------- 視窗骨架 ----------
@@ -639,9 +651,18 @@ openCompose({ id: rows[0].user_id, name: rows[0].name});
 alert(`查詢對方失敗：${error.message?? error}`);
 }
 }
+let lastMenu = null;
+let menuCheckScheduled = false;
 new MutationObserver(() => {
+if (menuCheckScheduled) return; // 節流：DOM 連續變動時 250ms 只檢查一次
+menuCheckScheduled = true;
+setTimeout(() => {
+menuCheckScheduled = false;
 const menu = document.getElementById("player-menu");
-if (!menu || menu.querySelector("[data-ro-trade]")) return;
+if (!menu) { lastMenu = null; return;}
+if (menu === lastMenu) return; // 同一個選單已處理過
+lastMenu = menu;
+if (menu.querySelector("[data-ro-trade]")) return;
 const name = menu.querySelector("b")?.textContent?.trim();
 if (!name) return;
 const button = document.createElement("button");
@@ -652,22 +673,23 @@ button.dataset.roTrade = "1";
 button.onclick = () => { menu.remove(); void tradeByName(name);};
 const close = [...menu.querySelectorAll("button")].at(-1);
 if (close) close.before(button); else menu.append(button);
+}, 250);
 }).observe(document.body, { childList: true, subtree: true});
 
 // ---------- 登入狀態 / 通知 ----------
 const onUser = next => {
+const changed = (next?.id?? null) !== (user?.id?? null);
 user = next;
-if (user) void refreshBadge(true);
+if (user) { if (changed) void refreshBadge(true, true);}
 else if (tradeButton) tradeButton.textContent = "交易";
 };
-window.addEventListener("ro-cloud-reconciled", async () => {
-const { data} = await client.auth.getSession();
-onUser(data.session?.user?? null);
-});
+window.addEventListener("ro-cloud-reconciled", () => void refreshBadge(true));
 client.auth.onAuthStateChange((_event, session) => onUser(session?.user?? null));
 const { data} = await client.auth.getSession();
-onUser(data.session?.user?? null);
-setInterval(() => void refreshBadge(true), 60_000);
+if (!user) onUser(data.session?.user?? null);
+setInterval(() => {
+if (document.visibilityState === "visible") void refreshBadge(true);
+}, 60_000);
 }
 
 init().catch(error => console.error("Trade init", error));

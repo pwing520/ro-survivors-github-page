@@ -41,13 +41,9 @@ setTimeout(() => node.remove(), 6000);
 }
 
 async function init() {
-let config;
-try { config = await (await fetch("./standalone-cloud-config.json")).json();} catch { return;}
-if (!config?.enabled ||!config.supabaseUrl ||!config.publishableKey) return;
-const { createClient} = await import("./vendor/supabase-client.js");
-const client = createClient(config.supabaseUrl, config.publishableKey, {
-auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true},
-});
+const { getSupabaseClient} = await import("./standalone-supabase.js");
+const client = await getSupabaseClient();
+if (!client) return;
 
 // 排行榜按鈕（跟 GM/雲端按鈕同一區）
 const actions = document.getElementById("save-transfer-actions");
@@ -72,14 +68,18 @@ alert(`讀取排行榜失敗（leaderboard 表建好了嗎？）${error.message?
 actions.append(button);
 }
 
-let uploadedFor = null;
+let lastUploadedSignature = null;
 async function upload(user) {
-if (!user || uploadedFor === user.id) return;
+if (!user) return;
 const entry = myEntry(user);
 if (!entry) return;
-uploadedFor = user.id;
+// 內容沒變不重複 upsert（reconciled/auth/getSession 會重複觸發 onUser）
+const { updated_at, ...rest} = entry;
+const signature = JSON.stringify(rest);
+if (signature === lastUploadedSignature) return;
+lastUploadedSignature = signature;
 const { error} = await client.from("leaderboard").upsert(entry);
-if (error) { uploadedFor = null; console.error("Leaderboard upload", error);}
+if (error) { lastUploadedSignature = null; console.error("Leaderboard upload", error);}
 }
 
 // 朋友上線通知：presence channel，登入者 track 自己的角色名
@@ -103,15 +103,15 @@ if (status === "SUBSCRIBED") await presenceChannel.track({ name: myName, at: Dat
 });
 }
 
-const onUser = user => { if (user) { void upload(user); joinPresence(user);}};
-window.addEventListener("ro-cloud-reconciled", async () => {
-uploadedFor = null; // 雲端存檔下載後用最新角色再上傳一次
-const { data} = await client.auth.getSession();
-onUser(data.session?.user?? null);
-});
+let currentUser = null;
+const onUser = user => {
+currentUser = user;
+if (user) { void upload(user); joinPresence(user);}
+};
+window.addEventListener("ro-cloud-reconciled", () => onUser(currentUser));
 client.auth.onAuthStateChange((_event, session) => onUser(session?.user?? null));
 const { data} = await client.auth.getSession();
-onUser(data.session?.user?? null);
+if (!currentUser) onUser(data.session?.user?? null);
 }
 
 init().catch(error => console.error("Leaderboard init", error));

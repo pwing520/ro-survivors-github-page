@@ -149,12 +149,47 @@ function makeSave(entries) {
   return { format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data };
 }
 
-function hashSave(save) {
-  const text = JSON.stringify(save.data);
+// 穩定序列化：物件 key 排序後再 hash。雲端 jsonb 不保留 key 順序，
+// 本機 localStorage 的 key 順序也會隨寫入次序改變；若直接 JSON.stringify
+// 比對，內容相同也會 hash 不同，導致每次登入都誤判「兩邊不同」而還原/reload。
+function stableStringify(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+}
+function hashText(text) {
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
   return String(hash);
 }
+function hashSave(save) {
+  return hashText(stableStringify(save.data));
+}
+// 未 parse 的原始字串 hash：每分鐘自動上傳先用這個便宜比對，
+// 沒變就直接跳過 JSON.parse 全存檔 + 穩定序列化 + 查詢。
+function hashEntries(entries) {
+  let text = "";
+  for (const key of [...entries.keys()].sort()) text += `${key}\0${entries.get(key)}\0`;
+  return hashText(text);
+}
+// 空存檔（無角色、無貨幣/素材/卡片/裝備）：與另一邊不同時自動讓有資料的一邊勝出，
+// 不跳確認視窗（新裝置登入、剛創帳號只有稱號等情況）。
+function isEmptySave(save) {
+  const account = accountOf(save);
+  const emptyMap = map => !map || typeof map !== "object" || Object.keys(map).length === 0;
+  return charactersOf(save).length === 0
+    && !amountOf(account.kafra) && !amountOf(account.dust)
+    && emptyMap(account.materials) && emptyMap(account.cards) && emptyMap(account.jewels)
+    && !(Array.isArray(account.inventory) && account.inventory.length);
+}
+// 時間戳一律正規化成 ISO 再比：本機寫入用 toISOString()（...Z），
+// PostgREST 回傳 timestamptz 是 ...+00:00，字串不同但同一時刻，
+// 直接比字串會永遠誤判雲端有變更 → 還原 + reload 迴圈。
+const normalizeTime = value => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isFinite(time) ? new Date(time).toISOString() : value;
+};
 
 function readMeta() {
   try { return JSON.parse(localStorage.getItem(metaKey)) ?? {}; } catch { return {}; }
@@ -203,16 +238,9 @@ async function init() {
   }
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
-  let config;
-  try {
-    config = await (await fetch("./standalone-cloud-config.json")).json();
-  } catch { return; }
-  if (!config?.enabled || !config.supabaseUrl || !config.publishableKey) return;
-
-  const { createClient } = await import("./vendor/supabase-client.js");
-  const client = createClient(config.supabaseUrl, config.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
+  const { getSupabaseClient } = await import("./standalone-supabase.js");
+  const client = await getSupabaseClient();
+  if (!client) return;
 
   const status = document.createElement("span");
   status.id = "cloud-save-status";
@@ -237,6 +265,9 @@ async function init() {
 
   let user = null;
   let busy = false;
+  let lastRawHash = null; // 上次已同步的原始存檔 hash（自動上傳便宜比對用）
+  let reconcilePromise = null;
+  let reconciledUserId = null;
   const setStatus = text => { status.textContent = text; };
   const render = () => {
     loginButton.hidden = !!user;
@@ -287,7 +318,9 @@ async function init() {
       }
       const { data: trades } = await client.from("trades")
         .select("from_user, to_user, status, offer, counter, offer_claimed_at, counter_claimed_at")
-        .or(`from_user.eq.${user.id},to_user.eq.${user.id}`);
+        .or(`from_user.eq.${user.id},to_user.eq.${user.id}`)
+        .or(`offer_claimed_at.gt.${since},counter_claimed_at.gt.${since}`)
+        .limit(100);
       for (const trade of trades ?? []) {
         if (trade.offer_claimed_at && trade.offer_claimed_at > since &&
             (trade.to_user === user.id ||
@@ -308,9 +341,12 @@ async function init() {
     if (!user || busy) return false;
     busy = true;
     try {
-      const save = makeSave(readProgress());
+      const entries = readProgress();
+      const rawHash = hashEntries(entries);
+      if (!manual && rawHash === lastRawHash) return true; // 存檔沒變，連 parse 都跳過
+      const save = makeSave(entries);
       const hash = hashSave(save);
-      if (!manual && readMeta().hash === hash) return true;
+      if (!manual && readMeta().hash === hash) { lastRawHash = rawHash; return true; }
       const isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL;
       if (!isAdmin) {
         const cloud = knownCloud === undefined ? await fetchCloud() : knownCloud;
@@ -329,7 +365,7 @@ async function init() {
           // 只吃雲端：異常本機存檔留底後還原成雲端版本
           try { localStorage.setItem(quarantineKey, JSON.stringify(save)); } catch {}
           applySave(cloud.data);
-          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
+          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
           sessionStorage.setItem(restoredMessageKey,
             `偵測到本機存檔數值異常，已還原成雲端存檔：\n${reasons.join("\n")}`);
           location.reload();
@@ -340,7 +376,8 @@ async function init() {
       const { error } = await client.from("saves")
         .upsert({ user_id: user.id, data: save, updated_at: updatedAt });
       if (error) throw error;
-      writeMeta({ hash, cloudUpdatedAt: updatedAt });
+      writeMeta({ hash, cloudUpdatedAt: normalizeTime(updatedAt) });
+      lastRawHash = rawHash;
       setStatus(`雲端已上傳 ${new Date().toLocaleTimeString()}`);
       return true;
     } catch (error) {
@@ -359,7 +396,7 @@ async function init() {
       if (!confirm("下載雲端存檔會取代這個瀏覽器的存檔（會先自動備份）。確定嗎？")) return;
       backupLocal();
       applySave(cloud.data);
-      writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
+      writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
       location.reload();
     } catch (error) {
       console.error("Cloud download", error);
@@ -367,40 +404,79 @@ async function init() {
     } finally { busy = false; }
   }
 
-  async function reconcile() {
-    if (!user) return;
+  // reconcile 防重複：INITIAL_SESSION 與 getSession 會同時觸發，
+  // 同一使用者在同一頁面只跑一次；並行呼叫共用同一個 promise。
+  function reconcile() {
+    if (!user) return Promise.resolve();
+    if (reconcilePromise) return reconcilePromise;
+    if (reconciledUserId === user.id) return Promise.resolve();
+    const userId = user.id;
+    reconcilePromise = (async () => {
+      try {
+        if (await reconcileOnce()) reconciledUserId = userId;
+      } finally {
+        reconcilePromise = null;
+        // 通知全服發放/排行榜/交易模組可以動作了（只在真正跑完時發一次）
+        window.dispatchEvent(new CustomEvent("ro-cloud-reconciled"));
+      }
+    })();
+    return reconcilePromise;
+  }
+
+  async function reconcileOnce() {
     try {
       const cloud = await fetchCloud();
       // claimedGrants / claimedTrades 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
-      for (const field of ["claimedGrants", "claimedTrades"]) {
-        const cloudClaimed = accountOf(cloud?.data)[field];
-        if (Array.isArray(cloudClaimed) && cloudClaimed.length) {
-          const account = accountOf(makeSave(readProgress()));
-          const merged = [...new Set([...(account[field] ?? []), ...cloudClaimed])];
+      const cloudAccount = accountOf(cloud?.data);
+      const claimedFields = ["claimedGrants", "claimedTrades"]
+        .filter(field => Array.isArray(cloudAccount[field]) && cloudAccount[field].length);
+      if (claimedFields.length) {
+        const account = accountOf(makeSave(readProgress()));
+        let changed = false;
+        for (const field of claimedFields) {
+          const merged = [...new Set([...(account[field] ?? []), ...cloudAccount[field]])];
           if (merged.length !== (account[field] ?? []).length) {
             account[field] = merged;
-            localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+            changed = true;
           }
         }
+        if (changed) {
+          localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+        }
       }
-      const localSave = makeSave(readProgress());
+      const entries = readProgress();
+      const localSave = makeSave(entries);
       const localHash = hashSave(localSave);
       const meta = readMeta();
-      if (!cloud) { await upload(true, null); return; }
+      if (!cloud) { await upload(true, null); return true; }
       const cloudHash = hashSave(cloud.data);
+      const cloudUpdatedAt = normalizeTime(cloud.updated_at);
       if (cloudHash === localHash) {
-        writeMeta({ hash: localHash, cloudUpdatedAt: cloud.updated_at });
-        return;
+        writeMeta({ hash: localHash, cloudUpdatedAt });
+        lastRawHash = hashEntries(entries);
+        return true;
+      }
+      // 一邊是空存檔時自動讓有資料的一邊勝出，不跳確認、不還原迴圈
+      if (isEmptySave(localSave) && !isEmptySave(cloud.data)) {
+        applySave(cloud.data);
+        writeMeta({ hash: cloudHash, cloudUpdatedAt });
+        location.reload();
+        return true;
+      }
+      if (isEmptySave(cloud.data) && !isEmptySave(localSave)) {
+        await upload(true, cloud);
+        return true;
       }
       const localChanged = meta.hash !== undefined && meta.hash !== localHash;
-      const cloudChanged = meta.cloudUpdatedAt !== undefined && meta.cloudUpdatedAt !== cloud.updated_at;
-      if (localChanged && !cloudChanged) { await upload(true, cloud); return; }
+      const cloudChanged = meta.cloudUpdatedAt !== undefined
+        && normalizeTime(meta.cloudUpdatedAt) !== cloudUpdatedAt;
+      if (localChanged && !cloudChanged) { await upload(true, cloud); return true; }
       if (cloudChanged && !localChanged) {
-        backupLocal();
+        if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
-        writeMeta({ hash: cloudHash, cloudUpdatedAt: cloud.updated_at });
+        writeMeta({ hash: cloudHash, cloudUpdatedAt });
         location.reload();
-        return;
+        return true;
       }
       // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
       // 選本機也要通過防改驗證，異常一律還原雲端（只吃雲端）
@@ -408,19 +484,18 @@ async function init() {
         `雲端存檔（${new Date(cloud.updated_at).toLocaleString()}）與本機存檔不同。\n` +
         "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（數值異常會被還原成雲端）。");
       if (useCloud) {
-        backupLocal();
+        if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
-        writeMeta({ hash: cloudHash, cloudUpdatedAt: cloud.updated_at });
+        writeMeta({ hash: cloudHash, cloudUpdatedAt });
         location.reload();
       } else {
         await upload(true, cloud);
       }
+      return true;
     } catch (error) {
       console.error("Cloud reconcile", error);
       setStatus("雲端同步失敗");
-    } finally {
-      // 通知全服發放模組（standalone-grants.js）可以領取了
-      window.dispatchEvent(new CustomEvent("ro-cloud-reconciled"));
+      return false; // 失敗允許下次登入事件重試
     }
   }
 
@@ -437,23 +512,30 @@ async function init() {
   downloadButton.onclick = download;
   logoutButton.onclick = async () => { await client.auth.signOut(); };
 
-  client.auth.onAuthStateChange((_event, session) => {
-    const wasUser = user;
-    user = session?.user ?? null;
+  client.auth.onAuthStateChange((event, session) => {
+    const nextUser = session?.user ?? null;
+    const userChanged = (nextUser?.id ?? null) !== (user?.id ?? null);
+    user = nextUser;
     render();
-    if (user && !wasUser) void reconcile();
+    if (!user) { reconciledUserId = null; lastRawHash = null; return; }
+    // TOKEN_REFRESHED 等事件不重跑 reconcile；只有換使用者/新登入才跑
+    if (userChanged || event === "SIGNED_IN") void reconcile();
   });
   const { data } = await client.auth.getSession();
-  user = data.session?.user ?? null;
-  render();
-  if (user) void reconcile();
+  if (!user && data.session?.user) {
+    user = data.session.user;
+    render();
+    void reconcile(); // 與 INITIAL_SESSION 同時觸發時由 reconcile 防重複擋下
+  }
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void upload(false);
   });
-  setInterval(() => void upload(false), 60_000);
+  setInterval(() => {
+    if (document.visibilityState === "visible" && !reconcilePromise) void upload(false);
+  }, 60_000);
 }
 
 init().catch(error => console.error("Cloud save init", error));
 
-export { validateSave };
+export { validateSave, hashSave, stableStringify, isEmptySave };

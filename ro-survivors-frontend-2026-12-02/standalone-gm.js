@@ -3,18 +3,21 @@
 // 密碼保護只是避免朋友誤開，不是真正的安全機制（存檔本來就在本機）。
 const GM_PASSWORD = "gm520"; // 之後要改密碼改這裡
 const GM_ADMIN_EMAIL = "pwing5230@gmail.com"; // 只有這個 email 雲端登入才能開面板
+// 共用單例 client（見 standalone-supabase.js）：以前每次檢查都新建一個
+// GoTrue client 且不釋放，timer/listener 累積、auth lock 互相等待。
 async function gmSupabaseClient() {
-  const config = await (await fetch("./standalone-cloud-config.json")).json();
-  const { createClient } = await import("./vendor/supabase-client.js");
-  return createClient(config.supabaseUrl, config.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
+  const { getSupabaseClient } = await import("./standalone-supabase.js");
+  return getSupabaseClient();
 }
+let cachedAdminEmail = null; // auth 事件更新，避免每次檢查都 getSession
 async function isGmAdmin() {
+  if (cachedAdminEmail !== null) return cachedAdminEmail === GM_ADMIN_EMAIL;
   try {
     const client = await gmSupabaseClient();
+    if (!client) return false;
     const { data: { session } } = await client.auth.getSession();
-    return session?.user?.email?.toLowerCase() === GM_ADMIN_EMAIL;
+    cachedAdminEmail = session?.user?.email?.toLowerCase() ?? "";
+    return cachedAdminEmail === GM_ADMIN_EMAIL;
   } catch { return false; }
 }
 const accountKey = "ro-survivors.account.v1";
@@ -47,9 +50,16 @@ const readJSON = (key, fallback) => {
 
 // GM 專屬稱號：遊戲本身沒有稱號/頭銜系統（achievements 只有點數、cosmetics 只有外觀），
 // 稱號存 account.gmTitle（會隨雲端存檔同步），由本模組在角色選擇畫面與南門大廳顯示徽章。
+let lastAccountRaw = null;
+let lastTitle = "";
 const gmTitle = () => {
-  const title = readJSON(accountKey, {}).gmTitle;
-  return typeof title === "string" && title.trim() ? title.trim().slice(0, 24) : "";
+  const raw = localStorage.getItem(accountKey);
+  if (raw === lastAccountRaw) return lastTitle; // 存檔沒變不重複 parse
+  lastAccountRaw = raw;
+  let title = "";
+  try { title = JSON.parse(raw ?? "{}")?.gmTitle ?? ""; } catch {}
+  lastTitle = typeof title === "string" && title.trim() ? title.trim().slice(0, 24) : "";
+  return lastTitle;
 };
 function ensureTitleBadge() {
   const title = gmTitle();
@@ -74,10 +84,18 @@ function ensureTitleBadge() {
 let badgeTimer = 0;
 function watchTitleBadge() {
   ensureTitleBadge();
-  new MutationObserver(() => {
-    clearTimeout(badgeTimer);
-    badgeTimer = setTimeout(ensureTitleBadge, 300);
-  }).observe(document.body, { childList: true, subtree: true });
+  // 只觀察徽章所在的兩個容器，不要 observe 整個 body subtree：
+  // 遊戲畫面 DOM 一直變動時，全域 observer callback 會被頻繁觸發。
+  const containers = ["profile-bar", "lobby-town"]
+    .map(id => document.getElementById(id)).filter(Boolean);
+  const targets = containers.length ? containers : [document.body];
+  const observer = new MutationObserver(() => {
+    if (badgeTimer) return; // 節流：500ms 內只排一次
+    badgeTimer = setTimeout(() => { badgeTimer = 0; ensureTitleBadge(); }, 500);
+  });
+  for (const target of targets) {
+    observer.observe(target, { childList: true, subtree: true });
+  }
 }
 
 function backupLocal() {
@@ -131,7 +149,10 @@ async function init() {
   void refreshGmVisibility();
   try {
     const client = await gmSupabaseClient();
-    client.auth.onAuthStateChange(() => void refreshGmVisibility());
+    client?.auth.onAuthStateChange((_event, session) => {
+      cachedAdminEmail = session?.user?.email?.toLowerCase() ?? "";
+      gmButton.hidden = cachedAdminEmail !== GM_ADMIN_EMAIL;
+    });
   } catch {}
 
   gmButton.onclick = async () => {

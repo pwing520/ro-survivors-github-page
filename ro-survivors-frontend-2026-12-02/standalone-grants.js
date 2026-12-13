@@ -54,21 +54,15 @@ function applyPayload(account, payload) {
 }
 
 async function init() {
-  let config;
-  try {
-    config = await (await fetch("./standalone-cloud-config.json")).json();
-  } catch { return; }
-  if (!config?.enabled || !config.supabaseUrl || !config.publishableKey) return;
-
-  const { createClient } = await import("./vendor/supabase-client.js");
-  // 與 standalone-cloud-save.js 相同的預設 auth storage key，共用登入 session
-  const client = createClient(config.supabaseUrl, config.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
+  const { getSupabaseClient } = await import("./standalone-supabase.js");
+  const client = await getSupabaseClient();
+  if (!client) return;
 
   let checking = false;
+  let checkedUserId = null; // 同一使用者同一頁面只查一次（reconciled + 備援 timer 會重複觸發）
+  let currentUser = null;
   async function claimGrants(user) {
-    if (!user || checking) return;
+    if (!user || checking || checkedUserId === user.id) return;
     checking = true;
     try {
       const now = new Date().toISOString();
@@ -78,6 +72,7 @@ async function init() {
         .or(`expires_at.is.null,expires_at.gt.${now}`)
         .order("created_at", { ascending: true });
       if (error) throw error;
+      checkedUserId = user.id;
       if (!grants?.length) return;
       const { data: claims, error: claimsError } = await client.from("grant_claims")
         .select("grant_id").eq("user_id", user.id);
@@ -118,16 +113,17 @@ async function init() {
     clearTimeout(fallbackTimer);
     fallbackTimer = setTimeout(() => void claimGrants(user), 3000);
   };
-  window.addEventListener("ro-cloud-reconciled", async () => {
+  window.addEventListener("ro-cloud-reconciled", () => {
     clearTimeout(fallbackTimer);
-    const { data } = await client.auth.getSession();
-    void claimGrants(data.session?.user ?? null);
+    void claimGrants(currentUser); // 用 auth 事件快取的 user，不再 getSession
   });
   client.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) schedule(session.user);
+    currentUser = session?.user ?? null;
+    if (currentUser) schedule(currentUser);
   });
   const { data } = await client.auth.getSession();
-  if (data.session?.user) schedule(data.session.user);
+  currentUser = data.session?.user ?? null;
+  if (currentUser) schedule(currentUser);
 }
 
 init().catch(error => console.error("Grants init", error));
