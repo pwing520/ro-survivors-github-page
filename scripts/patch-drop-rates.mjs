@@ -2,17 +2,16 @@
 // checked-in bundles) so Auto Sync merges stay clean.
 //
 // Rates: card + pet egg, normal monster 0.1% -> 1%, boss/mini-boss 1% -> 2%.
-// Gear/weapon drops from normal monsters: ~0.1% per item -> ~0.5% per item
-// (4x the mob branch of the gear chance function; boss gear already drops
-// at 15-45% per roll and is unchanged).
+// Gear/weapon drops from normal monsters: unchanged (~0.1% per item,
+// reverted from the earlier ~0.5% at the owner's request).
 // Pity: 10 consecutive eligible boss kills without a card drop (20 for a pet
 // egg) force the drop. Counters live in localStorage per boss id and
 // per kind ("ro-survivors.pity.v1"), so they survive across runs/devices only
 // on the same browser (not part of cloud save).
 // EXP and zeny gains x3 (solo and co-op; see gainExp / dropPickup anchors).
 // Festival gacha Boss-card rates 1/2/2% -> 5/8/10%.
-// Simple gear quality weights 55/25/13/6.6/1.5/0 -> 40/25/18/10/5/2
-// (Legendary and Relic much more common; Relic no longer impossible).
+// Gear quality weights: unchanged (upstream 55/25/13/6.6/1.5/0; the earlier
+// boost to 40/25/18/10/5/2 was reverted at the owner's request).
 // Louyang festival: solo hidden boss (dark_snake_lord) chance 20% -> 75%
 // (incense still 100%, party still always spawns via partyRareRoll), and
 // festival balls drop x5 (festival/white-lady/snake-lord balls alike).
@@ -39,16 +38,6 @@ function replaceOnce(text, pattern, replacement, label) {
   if (!matches || matches.length !== 1) {
     throw new Error(
       `patch-drop-rates: expected exactly 1 match for ${label}, found ${matches?.length ?? 0}. ` +
-      `Upstream bundle changed; update scripts/patch-drop-rates.mjs anchors.`);
-  }
-  return text.replace(pattern, replacement);
-}
-
-function replaceAllCounted(text, pattern, replacement, label, expected) {
-  const matches = text.match(pattern);
-  if (!matches || matches.length !== expected) {
-    throw new Error(
-      `patch-drop-rates: expected ${expected} matches for ${label}, found ${matches?.length ?? 0}. ` +
       `Upstream bundle changed; update scripts/patch-drop-rates.mjs anchors.`);
   }
   return text.replace(pattern, replacement);
@@ -119,13 +108,8 @@ function patchMainBundle(text) {
     '  for(let i=0;i<count;i++)this.dropPickup("ball",enemy.x+(i-(count-1)/2)*18,enemy.y+10,ball);\n' +
     '}',
     "festival balls x5 seasonBall()");
-  // Simple/easy gear quality weights (rollGearQuality + rollT3GearQuality easy).
-  text = replaceAllCounted(
-    text,
-    /\[55,25,13,6\.6,1\.5,0\]/g,
-    "[40,25,18,10,5,2]",
-    "gear quality weights",
-    2);
+  // Simple/easy gear quality weights left at upstream [55,25,13,6.6,1.5,0];
+  // the earlier boost was reverted.
   return text;
 }
 
@@ -137,19 +121,8 @@ function patchSoulLinker(text) {
     /\{boss:\.01,mob:\.001\}/g,
     "{boss:.02,mob:.01}",
     "card rates {boss,mob}");
-  // Gear/weapon chance QX(itemId, rate, isBoss): the mob branch
-  // (15e-5+15e-5*s)*3, times the caller's x2 mob factor and difficulty D,
-  // gave ~0.09-0.17% per item depending on the table rate (rate 50: 0.132%).
-  // Quadrupling the mob constants gives ~0.36-0.68% per item at D=1
-  // (rate 50: 0.528%, rate 100: 0.564%), i.e. about 0.5% for typical weapons
-  // including the knuckle/katar table (rate 50). Boss branch (.1+.05*s,
-  // weapon .05) is untouched. QX is shared by the local drop loop, the
-  // mystery-drop odds and the seeded/server drop path, so all stay in sync.
-  text = replaceOnce(
-    text,
-    /a\?\.1\+\.05\*s:15e-5\+15e-5\*s/g,
-    "a?.1+.05*s:6e-4+6e-4*s",
-    "gear mob chance QX()");
+  // Gear/weapon chance QX(): mob constants left at upstream 15e-5+15e-5*s
+  // (~0.1% per item); the earlier 4x boost to ~0.5% was reverted.
   // Zeny x3 for the two skill payouts that bypass dropPickup and credit
   // e.zeny directly (coinZeny / greedZeny), so all zeny income triples.
   text = replaceOnce(
@@ -171,12 +144,8 @@ function patchSoulLinker(text) {
     /rare:\{id:"dark_snake_lord",t:846,chance:\.2\}/g,
     'rare:{id:"dark_snake_lord",t:846,chance:.75}',
     "louyang hidden boss chance");
-  // Quality definition weights (display / other rolls) match the new spread.
-  text = replaceOnce(
-    text,
-    /name:"Legendario",nameF:"Legendaria",cls:"r4",color:16751150,mult:3,baseMult:1\.2,weight:1\.5\},\{name:"Relic",nameF:"Relic",cls:"r5",color:14694735,mult:3,baseMult:1\.2,weight:0\}/g,
-    'name:"Legendario",nameF:"Legendaria",cls:"r4",color:16751150,mult:3,baseMult:1.2,weight:5},{name:"Relic",nameF:"Relic",cls:"r5",color:14694735,mult:3,baseMult:1.2,weight:2}',
-    "quality definition weights");
+  // Quality definition weights left at upstream (Legendary 1.5, Relic 0);
+  // the earlier boost was reverted.
   return text;
 }
 
