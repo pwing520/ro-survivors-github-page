@@ -327,6 +327,9 @@ async function init() {
         .or(`from_user.eq.${user.id},to_user.eq.${user.id}`)
         .or(`offer_claimed_at.gt.${since},counter_claimed_at.gt.${since}`)
         .limit(100);
+      const { data: dailyClaims } = await client.from("daily_claims")
+        .select("reward").eq("user_id", user.id).gt("claimed_at", since).limit(31);
+      for (const claim of dailyClaims ?? []) addPayload(claim.reward);
       for (const trade of trades ?? []) {
         if (trade.offer_claimed_at && trade.offer_claimed_at > since &&
             (trade.to_user === user.id ||
@@ -444,7 +447,7 @@ async function init() {
       const cloud = await fetchCloud();
       // claimedGrants / claimedTrades 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
       const cloudAccount = accountOf(cloud?.data);
-      const claimedFields = ["claimedGrants", "claimedTrades"]
+      const claimedFields = ["claimedGrants", "claimedTrades", "claimedDaily"]
         .filter(field => Array.isArray(cloudAccount[field]) && cloudAccount[field].length);
       if (claimedFields.length) {
         const account = accountOf(makeSave(readProgress()));
