@@ -325,6 +325,95 @@ function openPanel(gearIds) {
     stage("清除稱號");
   }));
 
+  // 全服發放：寫入 Supabase grants 表，朋友雲端登入後自動領一次（standalone-grants.js）。
+  // 只有管理員 email（RLS 限制）能發布，所以要先用該 email 雲端登入；GM 密碼只是開面板。
+  const grantsSection = section("全服發放（朋友雲端登入自動領一次）");
+  const grantTitle = el("input", null, "width:180px");
+  grantTitle.value = "GM達令全服發放";
+  grantTitle.maxLength = 60;
+  const grantKafra = numInput(0);
+  const grantDust = numInput(0);
+  const grantMaterialSelect = el("select");
+  for (const [id, name] of MATERIALS) {
+    const option = el("option", name);
+    option.value = id;
+    grantMaterialSelect.append(option);
+  }
+  const grantMaterialQty = numInput(0);
+  const grantCardSelect = el("select");
+  for (const id of CARDS) {
+    const option = el("option", `卡片 ${id}`);
+    option.value = id;
+    grantCardSelect.append(option);
+  }
+  const grantCardQty = numInput(0);
+  const grantStatus = el("div", "", "white-space:pre-wrap;opacity:.85");
+  const grantClient = async () => {
+    const config = await (await fetch("./standalone-cloud-config.json")).json();
+    const { createClient } = await import("./vendor/supabase-client.js");
+    return createClient(config.supabaseUrl, config.publishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+  };
+  const refreshGrants = async () => {
+    try {
+      const client = await grantClient();
+      const { data: { session } } = await client.auth.getSession();
+      const { data, error } = await client.from("grants")
+        .select("title, payload, active, created_at")
+        .order("created_at", { ascending: false }).limit(5);
+      if (error) throw error;
+      grantStatus.textContent =
+        `雲端登入：${session?.user?.email ?? "未登入（發布需管理員 email 登入）"}\n` +
+        (data?.length
+          ? data.map(g => `· ${g.active ? "進行中" : "已停用"} ${g.title} ${JSON.stringify(g.payload)}`).join("\n")
+          : "尚無全服發放");
+    } catch (error) {
+      grantStatus.textContent = `讀取發放失敗（grants 表建好了嗎？）${error.message ?? ""}`;
+    }
+  };
+  row(grantsSection, el("span", "標題"), grantTitle);
+  row(grantsSection, el("span", "Kafra"), grantKafra, el("span", "Dust"), grantDust);
+  row(grantsSection, grantMaterialSelect, el("span", "×"), grantMaterialQty);
+  row(grantsSection, grantCardSelect, el("span", "×"), grantCardQty);
+  row(grantsSection, actionButton("發布全服發放", async () => {
+    const payload = {};
+    if (amount(grantKafra)) payload.kafra = amount(grantKafra);
+    if (amount(grantDust)) payload.dust = amount(grantDust);
+    if (amount(grantMaterialQty)) payload.materials = { [grantMaterialSelect.value]: amount(grantMaterialQty) };
+    if (amount(grantCardQty)) payload.cards = { [grantCardSelect.value]: amount(grantCardQty) };
+    if (!Object.keys(payload).length) { alert("先填至少一項數量"); return; }
+    if (!confirm(`發布全服發放「${grantTitle.value}」${JSON.stringify(payload)}？\n朋友雲端登入後每人領一次。`)) return;
+    try {
+      const client = await grantClient();
+      const { error } = await client.from("grants")
+        .insert({ title: grantTitle.value.trim() || "全服發放", payload });
+      if (error) throw error;
+      alert("全服發放已發布！朋友雲端登入後會自動收到。");
+      void refreshGrants();
+    } catch (error) {
+      alert(`發布失敗：${error.message ?? error}\n（要用管理員 email 雲端登入，且 grants 表要先建好）`);
+    }
+  }), actionButton("停用最新一筆發放", async () => {
+    try {
+      const client = await grantClient();
+      const { data, error } = await client.from("grants")
+        .select("id, title").eq("active", true)
+        .order("created_at", { ascending: false }).limit(1);
+      if (error) throw error;
+      if (!data?.length) { alert("沒有進行中的發放"); return; }
+      if (!confirm(`停用「${data[0].title}」？還沒領的人就領不到了。`)) return;
+      const { error: updateError } = await client.from("grants")
+        .update({ active: false }).eq("id", data[0].id);
+      if (updateError) throw updateError;
+      void refreshGrants();
+    } catch (error) {
+      alert(`停用失敗：${error.message ?? error}`);
+    }
+  }));
+  grantsSection.append(grantStatus);
+  void refreshGrants();
+
   // 套用 / 關閉
   const footer = section("套用");
   footer.append(pendingBox);

@@ -198,6 +198,9 @@ async function init() {
     } catch (error) {
       console.error("Cloud reconcile", error);
       setStatus("雲端同步失敗");
+    } finally {
+      // 通知全服發放模組（standalone-grants.js）可以領取了
+      window.dispatchEvent(new CustomEvent("ro-cloud-reconciled"));
     }
   }
 
