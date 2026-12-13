@@ -2,8 +2,8 @@
 // checked-in bundles) so Auto Sync merges stay clean.
 //
 // Rates: card + pet egg, normal monster 0.1% -> 1%, boss/mini-boss 1% -> 2%.
-// Pity: 20 consecutive eligible boss kills without a card (resp. egg) drop
-// force the drop on the 20th. Counters live in localStorage per boss id and
+// Pity: 10 consecutive eligible boss kills without a card (20 for an egg) drop
+// force the drop on the 10th (resp. 20th). Counters live in localStorage per boss id and
 // per kind ("ro-survivors.pity.v1"), so they survive across runs/devices only
 // on the same browser (not part of cloud save).
 //
@@ -19,7 +19,7 @@ const PITY_HELPER =
   'const s=JSON.parse(localStorage.getItem(k)||"{}");' +
   'const key=kind+":"+id;' +
   'if(rolled){s[key]=0}' +
-  'else{s[key]=(s[key]||0)+1;if(s[key]>=20){s[key]=0;' +
+  'else{s[key]=(s[key]||0)+1;if(s[key]>=(kind==="card"?10:20)){s[key]=0;' +
   'localStorage.setItem(k,JSON.stringify(s));return true}}' +
   'localStorage.setItem(k,JSON.stringify(s));return rolled}' +
   'catch{return rolled}}';
