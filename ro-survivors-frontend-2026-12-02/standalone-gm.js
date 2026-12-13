@@ -469,6 +469,141 @@ function openPanel(gearIds) {
   grantsSection.append(grantStatus);
   void refreshGrants();
 
+  // 玩家管理：列出全部雲端玩家，可清存檔/刪除雲端存檔。
+  // 資料來源 admin_list_players() RPC（email 在 auth.users，前端讀不到，見 docs/admin-players.sql）；
+  // RPC 還沒建時退回直接讀 saves + leaderboard（看不到 email）。
+  // 清存檔寫入 account.gmClearedAt 標記：玩家下次登入或自動上傳時，
+  // standalone-cloud-save.js 認標記強制還原成空存檔，本機舊存檔寫不回來。
+  // 「刪除雲端存檔」只是刪雲端那列，玩家本機存檔下次登入會重新上傳，要徹底清請用清存檔。
+  const playersSection = section("玩家管理（雲端玩家）");
+  const playersStatus = el("div", "", "white-space:pre-wrap;opacity:.85");
+  const playersList = el("div");
+  const emptySaveData = () => {
+    const now = new Date().toISOString();
+    return {
+      format: "ro-survivors-save", version: 1, exportedAt: now,
+      data: {
+        [charactersKey]: [],
+        [accountKey]: {
+          kafra: 0, dust: 0, materials: {}, cards: {}, jewels: {},
+          inventory: [], unlocks: [], gmClearedAt: now,
+        },
+      },
+    };
+  };
+  const playerSummary = player => {
+    const save = player.save_data;
+    const account = save?.data?.[accountKey] ?? {};
+    const characters = Array.isArray(save?.data?.[charactersKey]) ? save.data[charactersKey] : [];
+    const main = characters.reduce((best, c) =>
+      !best || (c.level ?? 1) > (best.level ?? 1) ? c : best, null);
+    return {
+      email: player.email || `（未知 email）${String(player.user_id).slice(0, 8)}…`,
+      name: main?.name ?? player.lb_name ?? "（無角色）",
+      job: main?.job ?? player.lb_job ?? "",
+      level: main?.level ?? player.lb_level ?? null,
+      jobLevel: main?.jobLevel ?? player.lb_job_level ?? null,
+      kafra: account.kafra ?? 0,
+      characterCount: characters.length,
+      cleared: Boolean(account.gmClearedAt),
+      updatedAt: player.save_updated_at ?? player.lb_updated_at ?? null,
+    };
+  };
+  const refreshPlayers = async () => {
+    playersStatus.textContent = "載入玩家列表中…";
+    playersList.replaceChildren();
+    try {
+      const client = await gmSupabaseClient();
+      if (!client) throw new Error("雲端未設定");
+      let players = null;
+      const rpc = await client.rpc("admin_list_players");
+      if (!rpc.error) {
+        players = rpc.data ?? [];
+      } else {
+        // RPC 未建（docs/admin-players.sql 還沒執行）：退回讀 saves + leaderboard 合併
+        const [saves, board] = await Promise.all([
+          client.from("saves").select("user_id, data, updated_at"),
+          client.from("leaderboard").select("*"),
+        ]);
+        if (saves.error) throw saves.error;
+        const byId = new Map();
+        for (const row of saves.data ?? []) {
+          byId.set(row.user_id, { user_id: row.user_id, save_data: row.data, save_updated_at: row.updated_at });
+        }
+        for (const row of board.data ?? []) {
+          const entry = byId.get(row.user_id) ?? { user_id: row.user_id };
+          Object.assign(entry, {
+            lb_name: row.name, lb_job: row.job, lb_title: row.title,
+            lb_level: row.level, lb_job_level: row.job_level,
+            lb_power: row.power, lb_updated_at: row.updated_at,
+          });
+          byId.set(row.user_id, entry);
+        }
+        players = [...byId.values()];
+        playersStatus.textContent = "（看不到 email：請先在 Supabase 執行 docs/admin-players.sql）\n";
+      }
+      if (!players.length) { playersStatus.textContent += "尚無雲端玩家"; return; }
+      playersStatus.textContent += `共 ${players.length} 位玩家`;
+      for (const player of players) {
+        const info = playerSummary(player);
+        const card = el("div", null,
+          "border:1px solid #444;border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.6");
+        const head = el("div", `${info.name}${info.job ? `（${info.job}）` : ""}` +
+          (info.level !== null ? ` Lv${info.level} / Job Lv${info.jobLevel ?? 1}` : ""),
+          "font-weight:bold");
+        const detail = el("div",
+          `${info.email}\n角色 ${info.characterCount} 個 · Kafra ${info.kafra}` +
+          (info.cleared ? " · 已清存檔" : "") +
+          `\n存檔更新：${info.updatedAt ? new Date(info.updatedAt).toLocaleString() : "無雲端存檔"}`,
+          "white-space:pre-wrap;opacity:.85");
+        const isSelf = player.email?.toLowerCase() === GM_ADMIN_EMAIL;
+        const clearButton = actionButton("清存檔", async () => {
+          const label = `${info.name}（${info.email}）`;
+          if (!confirm(`確定要清掉 ${label} 的存檔？角色、貨幣、素材、卡片、裝備全部歸零，不能復原。`)) return;
+          if (!confirm(`再確認一次：真的清掉 ${label} 的存檔？玩家下次登入會被還原成空存檔。`)) return;
+          try {
+            const client = await gmSupabaseClient();
+            const { error } = await client.from("saves")
+              .upsert({ user_id: player.user_id, data: emptySaveData(), updated_at: new Date().toISOString() });
+            if (error) throw error;
+            await client.from("leaderboard").delete().eq("user_id", player.user_id);
+            alert(`已清掉 ${label} 的存檔。`);
+            void refreshPlayers();
+          } catch (error) {
+            alert(`清存檔失敗：${error.message ?? error}\n（docs/admin-players.sql 執行了嗎？）`);
+          }
+        });
+        clearButton.style.cssText = "background:#8a2b2b;color:#fff;padding:4px 10px";
+        const deleteButton = actionButton("刪除雲端存檔", async () => {
+          const label = `${info.name}（${info.email}）`;
+          if (!confirm(`確定要刪除 ${label} 的雲端存檔？\n注意：他本機存檔還在，下次登入會重新上傳；要徹底清請用「清存檔」。`)) return;
+          if (!confirm(`再確認一次：真的刪除 ${label} 的雲端存檔？`)) return;
+          try {
+            const client = await gmSupabaseClient();
+            const { error } = await client.from("saves").delete().eq("user_id", player.user_id);
+            if (error) throw error;
+            await client.from("leaderboard").delete().eq("user_id", player.user_id);
+            alert(`已刪除 ${label} 的雲端存檔。`);
+            void refreshPlayers();
+          } catch (error) {
+            alert(`刪除失敗：${error.message ?? error}\n（docs/admin-players.sql 執行了嗎？）`);
+          }
+        });
+        deleteButton.style.cssText = "background:#555;color:#fff;padding:4px 10px";
+        card.append(head, detail);
+        row(card, clearButton, deleteButton,
+          isSelf ? el("span", "（這是達令自己）", "color:#ffd479") : el("span", ""));
+        playersList.append(card);
+      }
+    } catch (error) {
+      playersStatus.textContent =
+        `載入玩家列表失敗：${error.message ?? error}\n（請先在 Supabase SQL Editor 執行 docs/admin-players.sql）`;
+    }
+  };
+  row(playersSection, actionButton("重新整理玩家列表", () => void refreshPlayers()));
+  playersSection.append(playersStatus, playersList);
+  void refreshPlayers();
+
   // 套用 / 關閉
   const footer = section("套用");
   footer.append(pendingBox);

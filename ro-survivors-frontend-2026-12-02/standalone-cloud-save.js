@@ -356,6 +356,16 @@ async function init() {
       const isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL;
       if (!isAdmin) {
         const cloud = knownCloud === undefined ? await fetchCloud() : knownCloud;
+        // GM 清存檔標記：玩家在線時被清存檔，下一次自動/手動上傳就還原成空存檔，
+        // 不讓本機舊存檔把清除覆蓋回去（meta 已對上這次清除就放行新進度）。
+        if (cloud && accountOf(cloud.data).gmClearedAt &&
+            normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+          applySave(cloud.data);
+          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
+          sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
+          location.reload();
+          return false;
+        }
         const elapsedHours = cloud
           ? (Date.now() - new Date(cloud.updated_at).getTime()) / 3_600_000 + 5 / 60
           : 0;
@@ -460,6 +470,16 @@ async function init() {
       if (cloudHash === localHash) {
         writeMeta({ hash: localHash, cloudUpdatedAt });
         lastRawHash = hashEntries(entries);
+        return true;
+      }
+      // GM 清存檔標記（account.gmClearedAt）：雲端被管理員清掉後，本機舊存檔
+      // 不准寫回去，強制還原成雲端空存檔。meta 已對上這次清除（還原過了）就放行，
+      // 之後的新進度正常上傳、標記自然被覆蓋掉。
+      if (cloudAccount.gmClearedAt && normalizeTime(meta.cloudUpdatedAt) !== cloudUpdatedAt) {
+        applySave(cloud.data);
+        writeMeta({ hash: cloudHash, cloudUpdatedAt });
+        sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
+        location.reload();
         return true;
       }
       // 一邊是空存檔時自動讓有資料的一邊勝出，不跳確認、不還原迴圈
