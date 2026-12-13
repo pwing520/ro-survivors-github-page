@@ -67,7 +67,7 @@ export function createStandaloneCollectionStore(adapters) {
     && definition.bonuses.every((bonus) => typeof bonus?.apply === "function" && typeof bonus?.text === "function");
   const price = (sellValue, factor) => {
     if (!isAmount(sellValue) || sellValue > Math.floor(Number.MAX_SAFE_INTEGER / factor)) fail("overflow");
-    return Math.max(60, sellValue * factor);
+    return Math.max(10, sellValue * factor); // fork: cheaper shop (was min 60)
   };
   const gearOffer = (current, id) => {
     if (!gearIds.has(id)) fail("invalid");
@@ -82,13 +82,13 @@ export function createStandaloneCollectionStore(adapters) {
       itemId: id, quality: 0, tier: 1, affixes: [],
       cards: Array.from({ length: slots }, () => null),
     };
-    return { id, prototype, price: price(sync(gearSellPrice, prototype), 5) };
+    return { id, prototype, price: price(sync(gearSellPrice, prototype), 2) }; // fork: was x5
   };
   const cardOffer = (id) => {
     if (!cardIds.has(id)) fail("invalid");
     const definition = sync(getCard, id);
     if (!isRecord(definition) || !validBonuses(definition)) fail("unavailable");
-    return { id, price: price(sync(cardSellPrice, id), 2) };
+    return { id, price: price(sync(cardSellPrice, id), 1) }; // fork: was x2
   };
   let busy = false;
   const transaction = (run) => {

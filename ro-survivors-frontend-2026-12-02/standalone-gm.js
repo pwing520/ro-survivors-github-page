@@ -2,6 +2,21 @@
 // 套用前自動備份本機存檔 JSON，套用後 reload；雲端存檔會自動同步上雲。
 // 密碼保護只是避免朋友誤開，不是真正的安全機制（存檔本來就在本機）。
 const GM_PASSWORD = "gm520"; // 之後要改密碼改這裡
+const GM_ADMIN_EMAIL = "pwing5230@gmail.com"; // 只有這個 email 雲端登入才能開面板
+async function gmSupabaseClient() {
+  const config = await (await fetch("./standalone-cloud-config.json")).json();
+  const { createClient } = await import("./vendor/supabase-client.js");
+  return createClient(config.supabaseUrl, config.publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+}
+async function isGmAdmin() {
+  try {
+    const client = await gmSupabaseClient();
+    const { data: { session } } = await client.auth.getSession();
+    return session?.user?.email?.toLowerCase() === GM_ADMIN_EMAIL;
+  } catch { return false; }
+}
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const progressKeys = new Set([
@@ -110,9 +125,17 @@ async function init() {
   const gmButton = el("button", "GM");
   gmButton.className = "ro-btn small";
   gmButton.type = "button";
+  gmButton.hidden = true; // 朋友看不到也開不了；管理員 email 登入才顯示
   actions.append(gmButton);
+  const refreshGmVisibility = async () => { gmButton.hidden = !(await isGmAdmin()); };
+  void refreshGmVisibility();
+  try {
+    const client = await gmSupabaseClient();
+    client.auth.onAuthStateChange(() => void refreshGmVisibility());
+  } catch {}
 
-  gmButton.onclick = () => {
+  gmButton.onclick = async () => {
+    if (!(await isGmAdmin())) { alert("GM 面板只有管理員能開（請用管理員 email 雲端登入）"); return; }
     if (sessionStorage.getItem("ro-gm-unlocked") !== "1") {
       const password = prompt("GM 密碼：");
       if (password !== GM_PASSWORD) { if (password !== null) alert("密碼錯誤"); return; }
@@ -347,14 +370,16 @@ function openPanel(gearIds) {
     grantCardSelect.append(option);
   }
   const grantCardQty = numInput(0);
+  const grantGearSelect = el("select");
+  for (const id of gearIds) { const o = el("option", `裝備 ${id}`); o.value = id; grantGearSelect.append(o); }
+  const grantGearQty = numInput(0);
+  const grantGearQuality = numInput(4, 60);
+  const grantGearTier = numInput(1, 60);
+  const grantTitleText = el("input", null, "width:160px");
+  grantTitleText.placeholder = "全服稱號（可空）";
+  grantTitleText.maxLength = 24;
   const grantStatus = el("div", "", "white-space:pre-wrap;opacity:.85");
-  const grantClient = async () => {
-    const config = await (await fetch("./standalone-cloud-config.json")).json();
-    const { createClient } = await import("./vendor/supabase-client.js");
-    return createClient(config.supabaseUrl, config.publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    });
-  };
+  const grantClient = gmSupabaseClient;
   const refreshGrants = async () => {
     try {
       const client = await grantClient();
@@ -376,12 +401,21 @@ function openPanel(gearIds) {
   row(grantsSection, el("span", "Kafra"), grantKafra, el("span", "Dust"), grantDust);
   row(grantsSection, grantMaterialSelect, el("span", "×"), grantMaterialQty);
   row(grantsSection, grantCardSelect, el("span", "×"), grantCardQty);
+  row(grantsSection, grantGearSelect, el("span", "×"), grantGearQty,
+    el("span", "quality"), grantGearQuality, el("span", "tier"), grantGearTier);
+  row(grantsSection, el("span", "稱號"), grantTitleText);
   row(grantsSection, actionButton("發布全服發放", async () => {
     const payload = {};
     if (amount(grantKafra)) payload.kafra = amount(grantKafra);
     if (amount(grantDust)) payload.dust = amount(grantDust);
     if (amount(grantMaterialQty)) payload.materials = { [grantMaterialSelect.value]: amount(grantMaterialQty) };
     if (amount(grantCardQty)) payload.cards = { [grantCardSelect.value]: amount(grantCardQty) };
+    if (amount(grantGearQty) && grantGearSelect.value) payload.gear = [{
+      itemId: Number(grantGearSelect.value), qty: amount(grantGearQty),
+      quality: Math.max(0, Math.floor(Number(grantGearQuality.value)) || 0),
+      tier: Math.max(1, Math.floor(Number(grantGearTier.value)) || 1),
+    }];
+    if (grantTitleText.value.trim()) payload.title = grantTitleText.value.trim().slice(0, 24);
     if (!Object.keys(payload).length) { alert("先填至少一項數量"); return; }
     if (!confirm(`發布全服發放「${grantTitle.value}」${JSON.stringify(payload)}？\n朋友雲端登入後每人領一次。`)) return;
     try {

@@ -1,7 +1,8 @@
 // 全服發放領取：GM 在 standalone-gm.js 面板發布 grants，雲端登入的玩家自動領一次。
 // 防重複領取三層：grant_claims 表（user_id+grant_id 主鍵，伺服器端原子性）、
 // account.claimedGrants（隨雲端存檔同步）、領取後 reload 前先寫入兩者。
-// payload 格式：{kafra, dust, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty}}
+// payload 格式：{kafra, dust, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty},
+//   gear:[{itemId,qty,quality,tier}], title:"稱號"}
 const accountKey = "ro-survivors.account.v1";
 
 const readAccount = () => {
@@ -26,6 +27,28 @@ function applyPayload(account, payload) {
       account[field][id] = (account[field][id] ?? 0) + qty;
       summary.push(`${label} ${id} +${qty}`);
     }
+  }
+  account.inventory ??= [];
+  if (Array.isArray(payload?.gear)) {
+    for (const entry of payload.gear.slice(0, 20)) {
+      const itemId = Number(entry?.itemId);
+      const qty = Math.min(99, Number(entry?.qty) || 0);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || qty <= 0) continue;
+      for (let i = 0; i < qty; i++) {
+        account.inventory.push({
+          uid: `grant-${Date.now()}-${Math.floor(Math.random() * 1e9)}-${i}`,
+          itemId,
+          quality: Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)),
+          tier: Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1)),
+          affixes: [], cards: [], isNew: true,
+        });
+      }
+      summary.push(`裝備 ${itemId} ×${qty}`);
+    }
+  }
+  if (typeof payload?.title === "string" && payload.title.trim()) {
+    account.gmTitle = payload.title.trim().slice(0, 24);
+    summary.push(`稱號【${account.gmTitle}】`);
   }
   return summary;
 }
