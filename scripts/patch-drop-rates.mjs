@@ -9,7 +9,7 @@
 //
 // If upstream renames/restructures these minified anchors, this throws during
 // staging instead of silently shipping the old rates; update the anchors here.
-import {readdirSync, readFileSync, writeFileSync} from "node:fs";
+import {existsSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 
 const PITY_HELPER =
@@ -72,6 +72,7 @@ function patchSoulLinker(text) {
 
 export function patchDropRates(gameRoot) {
   const buildDir = join(gameRoot, "build");
+  if (!existsSync(buildDir)) return;
   let main = 0, soul = 0;
   for (const name of readdirSync(buildDir)) {
     if (!name.endsWith(".js")) continue;
