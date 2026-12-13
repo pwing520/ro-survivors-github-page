@@ -1,5 +1,126 @@
 // 雲端存檔：Supabase Auth（Email magic link）+ saves 表（每人一列，RLS 保護）
 // 存檔格式沿用 save-transfer.js：{format:"ro-survivors-save", version:1, exportedAt, data}
+//
+// 防改（只吃雲端）：上傳前以雲端舊存檔為基準驗證本機增量。增量門檻 =
+// 基礎額度 + 每小時額度 × 距雲端上次更新的小時數（經驗/金錢三倍已計入，
+// 門檻刻意寬鬆，正常遊玩不會誤判）。異常暴增（改 localStorage）→ 不上傳，
+// 本機還原成雲端版本並 reload；被還原的本機存檔留一份在 quarantine key 供查。
+// 全服發放（grants）領取造成的增量向伺服器查 grant_claims 後豁免該額度；
+// 管理員 email 豁免全部驗證（GM 面板發放靠這個正常同步）。
+// 注意：這是前端驗證，擋得住改存檔數值；懂 JS 的人可繞過本模組直接寫
+// Supabase，要真正強制需在 saves 表加 DB trigger 驗證（之後可再做）。
+const ADMIN_EMAIL = "pwing5230@gmail.com";
+const quarantineKey = "ro-survivors.cloud.quarantine.v1";
+const restoredMessageKey = "ro-cloud-restored-message";
+
+// 增量門檻：[基礎額度, 每小時額度]；絕對上限另見 validateSave
+const GAIN_LIMITS = {
+  kafra: [20_000, 300_000],
+  dust: [5_000, 100_000],
+  zeny: [100_000, 3_000_000],
+  materials: [999, 9_999],
+  cards: [99, 999],
+  jewels: [99, 999],
+  inventory: [50, 200],
+  level: [50, 50],
+  jobLevel: [50, 50],
+};
+// 第一次上傳（雲端還沒有基準）時的絕對上限
+const FIRST_UPLOAD_CAPS = {
+  kafra: 5_000_000, dust: 1_000_000, zeny: 100_000_000,
+  materials: 99_999, cards: 999, jewels: 999, inventory: 2_000,
+};
+const LEVEL_CAP = 150; // 基本等級絕對上限（遊戲上限約 99，留餘裕）
+const JOB_LEVEL_CAP = 100; // 職業等級上限（進階二轉 100）
+
+const isValidAmount = value =>
+  value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+const amountOf = value => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+const accountOf = save => save?.data?.["ro-survivors.account.v1"] ?? {};
+const charactersOf = save => {
+  const list = save?.data?.[charactersKey];
+  return Array.isArray(list) ? list : [];
+};
+// zeny 可能出現在 account / 角色 / 單局 run 存檔，全部收集來比
+function zenyPaths(save) {
+  const paths = new Map();
+  const account = accountOf(save);
+  if (account.zeny !== undefined) paths.set("account.zeny", account.zeny);
+  for (const character of charactersOf(save)) {
+    if (character?.zeny !== undefined) {
+      paths.set(`character:${character.id ?? character.name}.zeny`, character.zeny);
+    }
+  }
+  for (const [key, value] of Object.entries(save?.data ?? {})) {
+    if (/^ro-survivors\.run\.v1\./.test(key) && value?.zeny !== undefined) {
+      paths.set(`${key}.zeny`, value.zeny);
+    }
+  }
+  return paths;
+}
+
+// 回傳異常原因陣列（空陣列 = 通過）。cloud 為 null 表示第一次上傳，只驗絕對上限。
+// allowance = 全服發放豁免額度 {kafra, dust, materials:{}, cards:{}, jewels:{}, gear}
+function validateSave(local, cloud, elapsedHours, allowance = {}) {
+  const reasons = [];
+  const hours = Math.max(0, elapsedHours || 0);
+  const gainLimit = (kind, extra = 0) =>
+    GAIN_LIMITS[kind][0] + GAIN_LIMITS[kind][1] * hours + extra;
+  const checkGain = (label, kind, localValue, cloudValue, extra = 0) => {
+    if (!isValidAmount(localValue)) { reasons.push(`${label} 數值無效（${localValue}）`); return; }
+    const gain = amountOf(localValue) - amountOf(cloudValue);
+    if (cloud && gain > gainLimit(kind, extra)) {
+      reasons.push(`${label} 暴增 ${gain}（雲端 ${amountOf(cloudValue)} → 本機 ${amountOf(localValue)}）`);
+    }
+    if (!cloud && amountOf(localValue) > FIRST_UPLOAD_CAPS[kind] + extra) {
+      reasons.push(`${label} 超過首次上傳上限（${amountOf(localValue)}）`);
+    }
+  };
+
+  const account = accountOf(local);
+  const cloudAccount = cloud ? accountOf(cloud) : {};
+  checkGain("Kafra", "kafra", account.kafra, cloudAccount.kafra, allowance.kafra ?? 0);
+  checkGain("Dust", "dust", account.dust, cloudAccount.dust, allowance.dust ?? 0);
+  for (const field of ["materials", "cards", "jewels"]) {
+    const localMap = account[field] && typeof account[field] === "object" ? account[field] : {};
+    const cloudMap = cloudAccount[field] && typeof cloudAccount[field] === "object" ? cloudAccount[field] : {};
+    for (const [id, qty] of Object.entries(localMap)) {
+      checkGain(`${field} ${id}`, field, qty, cloudMap[id], allowance[field]?.[id] ?? 0);
+    }
+  }
+  const inventoryCount = Array.isArray(account.inventory) ? account.inventory.length : 0;
+  const cloudInventoryCount = Array.isArray(cloudAccount.inventory) ? cloudAccount.inventory.length : 0;
+  checkGain("裝備數量", "inventory", inventoryCount, cloudInventoryCount, allowance.gear ?? 0);
+
+  const cloudCharacters = new Map(charactersOf(cloud).map(c => [c?.id ?? c?.name, c]));
+  for (const character of charactersOf(local)) {
+    if (!character || typeof character !== "object") continue;
+    const label = `角色 ${character.name ?? character.id ?? "?"}`;
+    const before = cloudCharacters.get(character.id ?? character.name);
+    for (const [field, cap] of [["level", LEVEL_CAP], ["jobLevel", JOB_LEVEL_CAP]]) {
+      const value = character[field];
+      if (!isValidAmount(value) || amountOf(value) > cap) {
+        reasons.push(`${label} ${field} 異常（${value}）`);
+        continue;
+      }
+      // 新角色（雲端沒有）以 Lv1 為基準，改出高等新角一樣會被抓
+      if (cloud && amountOf(value) - amountOf(before?.[field] ?? 1) > gainLimit(field)) {
+        reasons.push(`${label} ${field} 暴增（雲端 ${before?.[field] ?? 1} → 本機 ${value}）`);
+      }
+    }
+    for (const field of ["exp", "jobExp"]) {
+      if (!isValidAmount(character[field]) || amountOf(character[field]) > 1e12) {
+        reasons.push(`${label} ${field} 異常（${character[field]}）`);
+      }
+    }
+  }
+
+  const cloudZeny = cloud ? zenyPaths(cloud) : new Map();
+  for (const [path, value] of zenyPaths(local)) {
+    checkGain(path, "zeny", value, cloudZeny.get(path));
+  }
+  return reasons;
+}
 const charactersKey = "ro-survivors.characters.v1";
 const progressKeys = new Set([
   charactersKey,
@@ -73,6 +194,11 @@ function applySave(save) {
 }
 
 async function init() {
+  const restoredMessage = sessionStorage.getItem(restoredMessageKey);
+  if (restoredMessage) {
+    sessionStorage.removeItem(restoredMessageKey);
+    alert(restoredMessage);
+  }
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
   let config;
@@ -124,22 +250,80 @@ async function init() {
     return data;
   }
 
-  async function upload(manual) {
-    if (!user || busy) return;
+  // 全服發放豁免額度：查雲端上次更新之後領過的 grants，合計 payload。
+  // 領取記錄在伺服器（grant_claims），玩家改不了；查不到就當 0（門檻本身寬鬆）。
+  async function grantAllowance(sinceIso) {
+    try {
+      const since = sinceIso
+        ? new Date(new Date(sinceIso).getTime() - 2 * 60_000).toISOString()
+        : "1970-01-01T00:00:00Z";
+      const { data: claims, error } = await client.from("grant_claims")
+        .select("grant_id").eq("user_id", user.id).gt("claimed_at", since);
+      if (error || !claims?.length) return {};
+      const { data: grants, error: grantsError } = await client.from("grants")
+        .select("payload").in("id", claims.map(claim => claim.grant_id));
+      if (grantsError || !grants?.length) return {};
+      const allowance = { kafra: 0, dust: 0, materials: {}, cards: {}, jewels: {}, gear: 0 };
+      for (const { payload } of grants) {
+        allowance.kafra += amountOf(payload?.kafra);
+        allowance.dust += amountOf(payload?.dust);
+        for (const field of ["materials", "cards", "jewels"]) {
+          for (const [id, qty] of Object.entries(payload?.[field] ?? {})) {
+            allowance[field][id] = (allowance[field][id] ?? 0) + amountOf(qty);
+          }
+        }
+        if (Array.isArray(payload?.gear)) {
+          for (const entry of payload.gear) allowance.gear += Math.min(99, amountOf(entry?.qty));
+        }
+      }
+      return allowance;
+    } catch { return {}; }
+  }
+
+  // knownCloud: reconcile 已抓好的雲端列（null = 雲端還沒有存檔）；undefined = 自己抓
+  async function upload(manual, knownCloud) {
+    if (!user || busy) return false;
     busy = true;
     try {
       const save = makeSave(readProgress());
       const hash = hashSave(save);
-      if (!manual && readMeta().hash === hash) return;
+      if (!manual && readMeta().hash === hash) return true;
+      const isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL;
+      if (!isAdmin) {
+        const cloud = knownCloud === undefined ? await fetchCloud() : knownCloud;
+        const elapsedHours = cloud
+          ? (Date.now() - new Date(cloud.updated_at).getTime()) / 3_600_000 + 5 / 60
+          : 0;
+        const allowance = await grantAllowance(cloud?.updated_at);
+        const reasons = validateSave(save, cloud?.data ?? null, elapsedHours, allowance);
+        if (reasons.length) {
+          console.warn("Cloud save rejected, restoring cloud version:", reasons);
+          if (!cloud) {
+            setStatus("存檔數值異常，未上傳雲端");
+            if (manual) alert(`存檔數值異常，未上傳雲端：\n${reasons.join("\n")}`);
+            return false;
+          }
+          // 只吃雲端：異常本機存檔留底後還原成雲端版本
+          try { localStorage.setItem(quarantineKey, JSON.stringify(save)); } catch {}
+          applySave(cloud.data);
+          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
+          sessionStorage.setItem(restoredMessageKey,
+            `偵測到本機存檔數值異常，已還原成雲端存檔：\n${reasons.join("\n")}`);
+          location.reload();
+          return false;
+        }
+      }
       const updatedAt = new Date().toISOString();
       const { error } = await client.from("saves")
         .upsert({ user_id: user.id, data: save, updated_at: updatedAt });
       if (error) throw error;
       writeMeta({ hash, cloudUpdatedAt: updatedAt });
       setStatus(`雲端已上傳 ${new Date().toLocaleTimeString()}`);
+      return true;
     } catch (error) {
       console.error("Cloud upload", error);
       if (manual) setStatus("雲端上傳失敗");
+      return false;
     } finally { busy = false; }
   }
 
@@ -164,10 +348,20 @@ async function init() {
     if (!user) return;
     try {
       const cloud = await fetchCloud();
+      // claimedGrants 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
+      const cloudClaimed = accountOf(cloud?.data).claimedGrants;
+      if (Array.isArray(cloudClaimed) && cloudClaimed.length) {
+        const account = accountOf(makeSave(readProgress()));
+        const merged = [...new Set([...(account.claimedGrants ?? []), ...cloudClaimed])];
+        if (merged.length !== (account.claimedGrants ?? []).length) {
+          account.claimedGrants = merged;
+          localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+        }
+      }
       const localSave = makeSave(readProgress());
       const localHash = hashSave(localSave);
       const meta = readMeta();
-      if (!cloud) { await upload(true); return; }
+      if (!cloud) { await upload(true, null); return; }
       const cloudHash = hashSave(cloud.data);
       if (cloudHash === localHash) {
         writeMeta({ hash: localHash, cloudUpdatedAt: cloud.updated_at });
@@ -175,7 +369,7 @@ async function init() {
       }
       const localChanged = meta.hash !== undefined && meta.hash !== localHash;
       const cloudChanged = meta.cloudUpdatedAt !== undefined && meta.cloudUpdatedAt !== cloud.updated_at;
-      if (localChanged && !cloudChanged) { await upload(true); return; }
+      if (localChanged && !cloudChanged) { await upload(true, cloud); return; }
       if (cloudChanged && !localChanged) {
         backupLocal();
         applySave(cloud.data);
@@ -183,17 +377,18 @@ async function init() {
         location.reload();
         return;
       }
-      // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選
+      // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
+      // 選本機也要通過防改驗證，異常一律還原雲端（只吃雲端）
       const useCloud = confirm(
         `雲端存檔（${new Date(cloud.updated_at).toLocaleString()}）與本機存檔不同。\n` +
-        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端。");
+        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（數值異常會被還原成雲端）。");
       if (useCloud) {
         backupLocal();
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt: cloud.updated_at });
         location.reload();
       } else {
-        await upload(true);
+        await upload(true, cloud);
       }
     } catch (error) {
       console.error("Cloud reconcile", error);
@@ -235,3 +430,5 @@ async function init() {
 }
 
 init().catch(error => console.error("Cloud save init", error));
+
+export { validateSave };
