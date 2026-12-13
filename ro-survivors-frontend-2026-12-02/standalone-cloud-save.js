@@ -1,4 +1,6 @@
-// 雲端存檔：Supabase Auth（Email magic link）+ saves 表（每人一列，RLS 保護）
+// 雲端存檔：Supabase Auth（Email+密碼為主，magic link 備用）+ saves 表（每人一列，RLS 保護）
+// 密碼登入/註冊不寄信，避免免費版 email rate limit（每小時 2 封）；
+// 後台需關閉 Confirm email，註冊後即登入。舊魔法連結使用者登入後可按「設定密碼」。
 // 存檔格式沿用 save-transfer.js：{format:"ro-survivors-save", version:1, exportedAt, data}
 //
 // 防改（只吃雲端）：上傳前以雲端舊存檔為基準驗證本機增量。增量門檻 =
@@ -261,7 +263,11 @@ async function init() {
   logoutButton.className = "ro-btn small";
   logoutButton.type = "button";
   logoutButton.textContent = "登出雲端";
-  actions.append(loginButton, uploadButton, downloadButton, logoutButton, status);
+  const setPasswordButton = document.createElement("button");
+  setPasswordButton.className = "ro-btn small";
+  setPasswordButton.type = "button";
+  setPasswordButton.textContent = "設定密碼";
+  actions.append(loginButton, uploadButton, downloadButton, setPasswordButton, logoutButton, status);
 
   let user = null;
   let busy = false;
@@ -271,7 +277,7 @@ async function init() {
   const setStatus = text => { status.textContent = text; };
   const render = () => {
     loginButton.hidden = !!user;
-    uploadButton.hidden = downloadButton.hidden = logoutButton.hidden = !user;
+    uploadButton.hidden = downloadButton.hidden = logoutButton.hidden = setPasswordButton.hidden = !user;
     if (user) setStatus(`雲端：${user.email ?? ""}`);
     else setStatus("");
   };
@@ -499,14 +505,138 @@ async function init() {
     }
   }
 
-  loginButton.onclick = async () => {
-    const email = prompt("輸入 Email，登入連結會寄到信箱：");
-    if (!email) return;
-    const { error } = await client.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: location.origin + location.pathname },
-    });
-    setStatus(error ? "登入信寄送失敗" : "登入連結已寄出，請去信箱點連結");
+  // Email+密碼登入面板：不寄信，不受 email rate limit 影響；
+  // Email 連結登入保留為備用小按鈕（忘記密碼/舊使用者可用，但有寄信額度限制）。
+  const authErrorText = error => {
+    const message = error?.message ?? "";
+    if (/invalid login credentials/i.test(message)) return "Email 或密碼錯誤（新朋友請先按「註冊」）";
+    if (/already registered|already exists/i.test(message)) return "這個 Email 已註冊，請直接登入";
+    if (/password/i.test(message) && /least|weak|short/i.test(message)) return "密碼至少 6 碼";
+    if (/email not confirmed/i.test(message)) return "Email 尚未確認，請去信箱點確認連結後再登入";
+    if (/rate limit/i.test(message)) return "操作太頻繁，請稍後再試";
+    if (/invalid email|unable to validate email/i.test(message)) return "Email 格式不正確";
+    return `失敗：${message || "未知錯誤"}`;
+  };
+  let authPanel = null;
+  function closeAuthPanel() { authPanel?.remove(); authPanel = null; }
+  function openAuthPanel() {
+    closeAuthPanel();
+    authPanel = document.createElement("div");
+    authPanel.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)";
+    const card = document.createElement("div");
+    card.style.cssText = "background:#fff8ec;color:#3a2c1c;border:2px solid #c9a45c;border-radius:12px;padding:20px;width:min(320px,90vw);box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:14px";
+    const title = document.createElement("div");
+    title.textContent = "☁️ 雲端登入";
+    title.style.cssText = "font-size:17px;font-weight:bold;margin-bottom:12px";
+    const emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.placeholder = "Email";
+    emailInput.autocomplete = "email";
+    const passwordInput = document.createElement("input");
+    passwordInput.type = "password";
+    passwordInput.placeholder = "密碼（至少 6 碼）";
+    passwordInput.autocomplete = "current-password";
+    for (const input of [emailInput, passwordInput]) {
+      input.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-bottom:10px;padding:9px 10px;border:1px solid #c9a45c;border-radius:8px;font-size:14px";
+    }
+    const message = document.createElement("div");
+    message.style.cssText = "min-height:18px;margin-bottom:8px;color:#b03a2e";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px";
+    const signInButton = document.createElement("button");
+    signInButton.className = "ro-btn small";
+    signInButton.type = "button";
+    signInButton.textContent = "登入";
+    signInButton.style.flex = "1";
+    const signUpButton = document.createElement("button");
+    signUpButton.className = "ro-btn small";
+    signUpButton.type = "button";
+    signUpButton.textContent = "註冊新帳號";
+    signUpButton.style.flex = "1";
+    row.append(signInButton, signUpButton);
+    const magicButton = document.createElement("button");
+    magicButton.type = "button";
+    magicButton.textContent = "忘記密碼？改用 Email 連結登入（寄信額度有限）";
+    magicButton.style.cssText = "display:block;margin:12px auto 0;background:none;border:none;color:#8a6d3b;font-size:12px;text-decoration:underline;cursor:pointer";
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.textContent = "取消";
+    closeButton.style.cssText = "display:block;margin:8px auto 0;background:none;border:none;color:#888;font-size:12px;cursor:pointer";
+    card.append(title, emailInput, passwordInput, message, row, magicButton, closeButton);
+    authPanel.appendChild(card);
+    document.body.appendChild(authPanel);
+    emailInput.focus();
+
+    const readCredentials = () => {
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      if (!email) { message.textContent = "請輸入 Email"; return null; }
+      if (password.length < 6) { message.textContent = "密碼至少 6 碼"; return null; }
+      return { email, password };
+    };
+    const setBusy = busyState => {
+      signInButton.disabled = signUpButton.disabled = magicButton.disabled = busyState;
+    };
+    signInButton.onclick = async () => {
+      const credentials = readCredentials();
+      if (!credentials) return;
+      setBusy(true);
+      message.textContent = "登入中…";
+      const { error } = await client.auth.signInWithPassword(credentials);
+      setBusy(false);
+      if (error) { message.textContent = authErrorText(error); return; }
+      closeAuthPanel();
+      setStatus("雲端登入成功");
+    };
+    signUpButton.onclick = async () => {
+      const credentials = readCredentials();
+      if (!credentials) return;
+      setBusy(true);
+      message.textContent = "註冊中…";
+      const { data, error } = await client.auth.signUp(credentials);
+      setBusy(false);
+      if (error) { message.textContent = authErrorText(error); return; }
+      // 已註冊的 Email 註冊時 Supabase 會回傳空 identities 且不寄信
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        message.textContent = "這個 Email 已註冊，請直接登入";
+        return;
+      }
+      if (data.session) {
+        closeAuthPanel();
+        setStatus("註冊成功，已登入雲端");
+      } else {
+        message.textContent = "註冊成功，請去信箱點確認連結後再登入";
+      }
+    };
+    magicButton.onclick = async () => {
+      const email = emailInput.value.trim();
+      if (!email) { message.textContent = "請先輸入 Email"; return; }
+      setBusy(true);
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: location.origin + location.pathname },
+      });
+      setBusy(false);
+      message.textContent = error
+        ? "登入信寄送失敗（寄信額度可能已用完，請改用密碼登入）"
+        : "登入連結已寄出，請去信箱點連結";
+      if (!error) setStatus("登入連結已寄出，請去信箱點連結");
+    };
+    closeButton.onclick = closeAuthPanel;
+    authPanel.onclick = event => { if (event.target === authPanel) closeAuthPanel(); };
+    passwordInput.onkeydown = event => { if (event.key === "Enter") signInButton.onclick(); };
+  }
+  loginButton.onclick = openAuthPanel;
+  // 舊魔法連結使用者設定密碼，之後改用 Email+密碼登入，不再需要寄信
+  setPasswordButton.onclick = async () => {
+    const password = prompt("設定雲端登入密碼（至少 6 碼），之後用 Email+密碼登入：");
+    if (!password) return;
+    if (password.length < 6) { alert("密碼至少 6 碼"); return; }
+    const again = prompt("再輸入一次密碼確認：");
+    if (again !== password) { alert("兩次密碼不一致，未設定"); return; }
+    const { error } = await client.auth.updateUser({ password });
+    if (error) alert(`設定密碼失敗：${authErrorText(error)}`);
+    else alert("密碼設定成功！之後在任何裝置用 Email+密碼就能登入雲端。");
   };
   uploadButton.onclick = () => upload(true);
   downloadButton.onclick = download;
