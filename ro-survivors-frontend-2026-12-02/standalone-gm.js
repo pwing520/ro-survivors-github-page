@@ -30,6 +30,41 @@ const readJSON = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 };
 
+// GM 專屬稱號：遊戲本身沒有稱號/頭銜系統（achievements 只有點數、cosmetics 只有外觀），
+// 稱號存 account.gmTitle（會隨雲端存檔同步），由本模組在角色選擇畫面與南門大廳顯示徽章。
+const gmTitle = () => {
+  const title = readJSON(accountKey, {}).gmTitle;
+  return typeof title === "string" && title.trim() ? title.trim().slice(0, 24) : "";
+};
+function ensureTitleBadge() {
+  const title = gmTitle();
+  for (const [containerId, badgeId] of [["profile-bar", "gm-title-badge"], ["lobby-town", "gm-title-badge-town"]]) {
+    const container = document.getElementById(containerId);
+    if (!container) continue;
+    let badge = document.getElementById(badgeId);
+    if (!title) { badge?.remove(); continue; }
+    if (!badge) {
+      badge = el("span", null,
+        "display:inline-block;background:linear-gradient(180deg,#ffe27a,#b8860b);color:#3a2a00;" +
+        "font-weight:bold;border-radius:999px;padding:1px 10px;margin:2px 4px;font-size:13px;" +
+        "box-shadow:0 0 8px rgba(255,210,80,.8)");
+      badge.id = badgeId;
+      const anchor = containerId === "profile-bar" ? document.getElementById("pb-name") : null;
+      if (anchor?.parentNode) anchor.after(badge); else container.prepend(badge);
+    }
+    const text = `【${title}】`;
+    if (badge.textContent !== text) badge.textContent = text;
+  }
+}
+let badgeTimer = 0;
+function watchTitleBadge() {
+  ensureTitleBadge();
+  new MutationObserver(() => {
+    clearTimeout(badgeTimer);
+    badgeTimer = setTimeout(ensureTitleBadge, 300);
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 function backupLocal() {
   const data = {};
   for (const key of Object.keys(localStorage)) {
@@ -66,6 +101,7 @@ const amount = input => {
 };
 
 async function init() {
+  watchTitleBadge();
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
   let gearIds = [];
@@ -273,6 +309,21 @@ function openPanel(gearIds) {
         stage(`${character.name} 等級 → Lv${level} / Job Lv${jobLevel}（經驗歸零）`);
       }));
   }
+
+  // GM 專屬稱號（顯示在角色選擇畫面與南門大廳；存 account.gmTitle，雲端存檔會同步）
+  const titleSection = section("GM 專屬稱號");
+  const titleInput = el("input", null, "width:160px");
+  titleInput.value = account.gmTitle || "GM達令";
+  titleInput.maxLength = 24;
+  row(titleSection, el("span", "稱號"), titleInput, actionButton("設定稱號", () => {
+    const title = titleInput.value.trim().slice(0, 24);
+    if (!title) return;
+    account.gmTitle = title;
+    stage(`稱號 → 【${title}】`);
+  }), actionButton("清除稱號", () => {
+    delete account.gmTitle;
+    stage("清除稱號");
+  }));
 
   // 套用 / 關閉
   const footer = section("套用");
