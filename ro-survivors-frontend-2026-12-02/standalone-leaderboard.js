@@ -59,7 +59,7 @@ const { data, error} = await client.from("leaderboard")
 .order("power", { ascending: false}).limit(50);
 if (error) throw error;
 const lines = (data?? []).map((row, i) =>
-`${i + 1}. ${row.title? ``: ""}${row.name}（${row.job}）Lv${row.level} / Job Lv${row.job_level} · 戰力 ${row.power}`);
+`${i + 1}. ${row.title? `【${row.title}】`: ""}${row.name}（${row.job}）Lv${row.level} / Job Lv${row.job_level} · 戰力 ${row.power}`);
 alert(lines.length? `排行榜（前 ${lines.length} 名）\n${lines.join("\n")}`: "排行榜還沒有人，雲端登入後會自動上傳。");
 } catch (error) {
 alert(`讀取排行榜失敗（leaderboard 表建好了嗎？）${error.message?? ""}`);
@@ -84,11 +84,28 @@ if (error) { lastUploadedSignature = null; console.error("Leaderboard upload", e
 
 // 朋友上線通知：presence channel，登入者 track 自己的角色名
 let presenceChannel = null;
+let presenceName = null;
 const seenOnline = new Set();
-function joinPresence(user) {
-if (!user || presenceChannel) return;
+function displayName(user) {
+// 沒角色時用 email 前綴當預設名，不報錯；有稱號就加【稱號】前綴，朋友上線通知看得到
+const account = readJSON(accountKey, {});
+const title = typeof account.gmTitle === "string" && account.gmTitle? account.gmTitle.slice(0, 24): null;
 const entry = myEntry(user);
-const myName = entry?.name?? user.email?.split("@")[0]?? "朋友";
+const name = entry?.name?? user.email?.split("@")[0]?? "朋友";
+return title? `【${title}】${name}`: name;
+}
+function joinPresence(user) {
+if (!user) return;
+const myName = displayName(user);
+if (presenceChannel) {
+// 已加入：創角/改稱號後名字變了就更新 track，朋友看到新名字
+if (myName !== presenceName) {
+presenceName = myName;
+void presenceChannel.track({ name: myName, at: Date.now()}).catch(() => {});
+}
+return;
+}
+presenceName = myName;
 presenceChannel = client.channel("ro-presence", { config: { presence: { key: user.id}}});
 presenceChannel
 .on("presence", { event: "join"}, ({ key, newPresences}) => {
