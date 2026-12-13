@@ -1,0 +1,294 @@
+// GM 面板（發放型）：改 Local Storage 存檔（account.v1 / characters.v1），
+// 套用前自動備份本機存檔 JSON，套用後 reload；雲端存檔會自動同步上雲。
+// 密碼保護只是避免朋友誤開，不是真正的安全機制（存檔本來就在本機）。
+const GM_PASSWORD = "gm520"; // 之後要改密碼改這裡
+const accountKey = "ro-survivors.account.v1";
+const charactersKey = "ro-survivors.characters.v1";
+const progressKeys = new Set([
+  charactersKey, accountKey,
+  "ro-survivors.pets.v1", "ro-survivors.achievements.v1", "ro-survivors.cosmetics.v1",
+]);
+const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
+const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
+
+// 素材（礦石）id，來自 bundle 的精煉礦石表；後三個是其他素材 id（名稱未知，顯示 id）
+const MATERIALS = [
+  [1010, "Phracon（精煉 +1~+4）"],
+  [1011, "Emveretarcon（精煉 +5~+7）"],
+  [984, "神之金屬 Oridecon（武器 +8~+10）"],
+  [985, "鋁 Elunium（防具 +8~+10）"],
+  [7620, "濃縮神之金屬（鐵匠已不用）"],
+  [7619, "濃縮鋁（鐵匠已不用）"],
+  [22682, "素材 22682"],
+  [6481, "素材 6481"],
+  [11723, "素材 11723"],
+];
+// 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
+const CARDS = [4003, 4007, 4085, 4143, 4144];
+
+const readJSON = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+
+function backupLocal() {
+  const data = {};
+  for (const key of Object.keys(localStorage)) {
+    if (isProgressKey(key)) data[key] = readJSON(key, null);
+  }
+  data[charactersKey] ??= [];
+  const save = { format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data };
+  const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `ro-survivors-backup-${save.exportedAt.replace(/[:.]/g, "-")}.json`;
+  link.hidden = true;
+  document.body.appendChild(link);
+  try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+}
+
+const el = (tag, text, style) => {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (style) node.style.cssText = style;
+  return node;
+};
+const numInput = (value, width = 90) => {
+  const input = el("input", null, `width:${width}px`);
+  input.type = "number";
+  input.value = value;
+  input.min = "0";
+  return input;
+};
+const amount = input => {
+  const value = Math.floor(Number(input.value));
+  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+};
+
+async function init() {
+  const actions = document.getElementById("save-transfer-actions");
+  if (!actions) return;
+  let gearIds = [];
+  try { gearIds = (await import("./standalone-content.js")).STANDALONE_GEAR_IDS ?? []; } catch {}
+
+  const gmButton = el("button", "GM");
+  gmButton.className = "ro-btn small";
+  gmButton.type = "button";
+  actions.append(gmButton);
+
+  gmButton.onclick = () => {
+    if (sessionStorage.getItem("ro-gm-unlocked") !== "1") {
+      const password = prompt("GM 密碼：");
+      if (password !== GM_PASSWORD) { if (password !== null) alert("密碼錯誤"); return; }
+      sessionStorage.setItem("ro-gm-unlocked", "1");
+    }
+    openPanel(gearIds);
+  };
+}
+
+function openPanel(gearIds) {
+  document.getElementById("gm-panel")?.remove();
+  // 工作副本：所有發放先改這裡，按「套用」才備份+寫入+reload
+  const account = readJSON(accountKey, {});
+  account.kafra ??= 0;
+  account.dust ??= 0;
+  account.materials ??= {};
+  account.cards ??= {};
+  account.jewels ??= {};
+  account.inventory ??= [];
+  account.unlocks ??= [];
+  const characters = readJSON(charactersKey, []);
+  const pending = [];
+
+  const overlay = el("div", null,
+    "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;" +
+    "align-items:center;justify-content:center");
+  overlay.id = "gm-panel";
+  const box = el("div", null,
+    "background:#1c1f2b;color:#eee;max-width:560px;width:92%;max-height:88vh;overflow:auto;" +
+    "border-radius:12px;padding:16px;font-size:14px;line-height:1.9");
+  overlay.append(box);
+  const title = el("div", "GM 管理器", "font-size:18px;font-weight:bold");
+  const status = el("div", `目前 Kafra ${account.kafra} · Dust ${account.dust} · 角色 ${characters.length} 個`, "opacity:.8");
+  const pendingBox = el("div", "尚未套用任何變更", "white-space:pre-wrap;color:#ffd479");
+  box.append(title, status);
+
+  const section = name => {
+    const wrap = el("div", null, "border-top:1px solid #444;margin-top:10px;padding-top:8px");
+    wrap.append(el("b", name));
+    box.append(wrap);
+    return wrap;
+  };
+  const row = (parent, ...nodes) => {
+    const line = el("div", null, "display:flex;gap:6px;align-items:center;flex-wrap:wrap");
+    line.append(...nodes);
+    parent.append(line);
+    return line;
+  };
+  const stage = text => {
+    pending.push(text);
+    pendingBox.textContent = "待套用：\n" + pending.map(item => "· " + item).join("\n");
+  };
+  const addToMap = (map, id, qty) => { map[id] = (map[id] ?? 0) + qty; };
+  const actionButton = (text, fn) => {
+    const button = el("button", text);
+    button.type = "button";
+    button.onclick = fn;
+    return button;
+  };
+
+  // 貨幣
+  const currency = section("貨幣");
+  const kafraQty = numInput(10000);
+  const dustQty = numInput(1000);
+  row(currency, el("span", "Kafra 點數 +"), kafraQty, actionButton("加入", () => {
+    const qty = amount(kafraQty); if (!qty) return;
+    account.kafra += qty; stage(`Kafra +${qty}（→ ${account.kafra}）`);
+  }));
+  row(currency, el("span", "Dust +"), dustQty, actionButton("加入", () => {
+    const qty = amount(dustQty); if (!qty) return;
+    account.dust += qty; stage(`Dust +${qty}（→ ${account.dust}）`);
+  }));
+
+  // 素材
+  const materials = section("素材（礦石）");
+  const materialSelect = el("select");
+  for (const [id, name] of MATERIALS) {
+    const option = el("option", `${name}（目前 ${account.materials[id] ?? 0}）`);
+    option.value = id;
+    materialSelect.append(option);
+  }
+  const materialQty = numInput(99);
+  const materialCustom = numInput("", 90);
+  materialCustom.placeholder = "自訂 id";
+  row(materials, materialSelect, el("span", "×"), materialQty, actionButton("發放", () => {
+    const qty = amount(materialQty); if (!qty) return;
+    const id = materialSelect.value;
+    addToMap(account.materials, id, qty);
+    stage(`素材 ${id} +${qty}（→ ${account.materials[id]}）`);
+  }));
+  row(materials, el("span", "自訂素材 id"), materialCustom, actionButton("發放自訂", () => {
+    const qty = amount(materialQty); const id = amount(materialCustom);
+    if (!qty || !id) return;
+    addToMap(account.materials, id, qty);
+    stage(`素材 ${id} +${qty}（→ ${account.materials[id]}）`);
+  }));
+  row(materials, actionButton("一鍵：全部素材 +999、Kafra +100000", () => {
+    for (const [id] of MATERIALS) addToMap(account.materials, id, 999);
+    account.kafra += 100000;
+    stage("全部素材 +999、Kafra +100000");
+  }));
+
+  // 卡片
+  const cards = section("卡片");
+  const cardSelect = el("select");
+  for (const id of CARDS) {
+    const option = el("option", `卡片 ${id}（目前 ${account.cards[id] ?? 0}）`);
+    option.value = id;
+    cardSelect.append(option);
+  }
+  const cardQty = numInput(1);
+  const cardCustom = numInput("", 90);
+  cardCustom.placeholder = "自訂 id";
+  row(cards, cardSelect, el("span", "×"), cardQty, actionButton("發放", () => {
+    const qty = amount(cardQty); if (!qty) return;
+    const id = cardSelect.value;
+    addToMap(account.cards, id, qty);
+    stage(`卡片 ${id} +${qty}（→ ${account.cards[id]}）`);
+  }));
+  row(cards, el("span", "自訂卡片 id"), cardCustom, actionButton("發放自訂", () => {
+    const qty = amount(cardQty); const id = amount(cardCustom);
+    if (!qty || !id) return;
+    addToMap(account.cards, id, qty);
+    stage(`卡片 ${id} +${qty}（→ ${account.cards[id]}）`);
+  }));
+
+  // 裝備 / 道具
+  const gear = section("裝備（進帳號倉庫）");
+  const gearSelect = el("select");
+  for (const id of gearIds) {
+    const option = el("option", `裝備 ${id}`);
+    option.value = id;
+    gearSelect.append(option);
+  }
+  const gearCustom = numInput("", 90);
+  gearCustom.placeholder = "自訂 id";
+  const gearQuality = numInput(0, 60);
+  const gearTier = numInput(1, 60);
+  const giveGear = id => {
+    if (!id) return;
+    account.inventory.push({
+      uid: `gm-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
+      itemId: id,
+      quality: Math.max(0, Math.floor(Number(gearQuality.value)) || 0),
+      tier: Math.max(1, Math.floor(Number(gearTier.value)) || 1),
+      affixes: [],
+      cards: [],
+      isNew: true,
+    });
+    stage(`裝備 ${id} ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
+  };
+  row(gear, gearSelect, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
+    actionButton("發放", () => giveGear(Number(gearSelect.value))));
+  row(gear, el("span", "自訂裝備 id"), gearCustom,
+    actionButton("發放自訂", () => giveGear(amount(gearCustom))));
+
+  // 寶石（jewels，字串 id，例如 g.str.4）
+  const jewels = section("寶石 Jewels");
+  const jewelId = el("input", null, "width:110px");
+  jewelId.placeholder = "例如 g.str.4";
+  const jewelQty = numInput(1);
+  row(jewels, jewelId, el("span", "×"), jewelQty, actionButton("發放", () => {
+    const qty = amount(jewelQty); const id = jewelId.value.trim();
+    if (!qty || !id) return;
+    addToMap(account.jewels, id, qty);
+    stage(`寶石 ${id} +${qty}（→ ${account.jewels[id]}）`);
+  }));
+
+  // 角色等級
+  const chars = section("角色等級");
+  if (!characters.length) {
+    row(chars, el("span", "還沒有角色，先創角再來改等級"));
+  } else {
+    const charSelect = el("select");
+    characters.forEach((character, index) => {
+      const option = el("option",
+        `${character.name}（${character.job} Lv${character.level ?? 1} / Job Lv${character.jobLevel ?? 1}）`);
+      option.value = index;
+      charSelect.append(option);
+    });
+    const levelInput = numInput(99, 70);
+    const jobLevelInput = numInput(50, 70);
+    row(chars, charSelect);
+    row(chars, el("span", "基本等級"), levelInput, el("span", "職業等級"), jobLevelInput,
+      actionButton("設定", () => {
+        const character = characters[Number(charSelect.value)];
+        const level = amount(levelInput);
+        const jobLevel = amount(jobLevelInput);
+        if (!character || !level || !jobLevel) return;
+        character.level = level;
+        character.jobLevel = jobLevel;
+        character.exp = 0;
+        character.jobExp = 0;
+        stage(`${character.name} 等級 → Lv${level} / Job Lv${jobLevel}（經驗歸零）`);
+      }));
+  }
+
+  // 套用 / 關閉
+  const footer = section("套用");
+  footer.append(pendingBox);
+  const applyButton = actionButton("套用（自動備份後重新載入）", () => {
+    if (!pending.length) { alert("還沒有任何變更"); return; }
+    if (!confirm(`套用 ${pending.length} 項變更？會先自動下載備份存檔，然後重新載入遊戲。`)) return;
+    backupLocal();
+    localStorage.setItem(accountKey, JSON.stringify(account));
+    localStorage.setItem(charactersKey, JSON.stringify(characters));
+    location.reload();
+  });
+  applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
+  row(footer, applyButton, actionButton("關閉（不套用）", () => overlay.remove()));
+  overlay.onclick = event => { if (event.target === overlay) overlay.remove(); };
+  document.body.append(overlay);
+}
+
+init().catch(error => console.error("GM panel init", error));
