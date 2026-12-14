@@ -81,7 +81,9 @@ function validateSave(local, cloud, elapsedHours, allowance = {}) {
 
   const account = accountOf(local);
   const cloudAccount = cloud ? accountOf(cloud) : {};
-  checkGain("Kafra", "kafra", account.kafra, cloudAccount.kafra, allowance.kafra ?? 0);
+  // Kafra 金錢不查暴增（賣裝備一次入帳可達十幾萬，賺錢快、誤判還原損失大）；
+  // 只保留負數/NaN 等無效數值檢查。其他素材/裝備/卡片照常嚴查。
+  if (!isValidAmount(account.kafra)) reasons.push(`Kafra 數值無效（${account.kafra}）`);
   checkGain("Dust", "dust", account.dust, cloudAccount.dust, allowance.dust ?? 0);
   for (const field of ["materials", "cards", "jewels"]) {
     const localMap = account[field] && typeof account[field] === "object" ? account[field] : {};
