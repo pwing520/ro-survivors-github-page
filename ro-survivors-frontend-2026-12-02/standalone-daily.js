@@ -5,17 +5,21 @@
 // reward。隨機獎勵在畫面上只寫「？？」，不顯示範圍；王卡只寫「隨機王卡」。
 // 之後想再看簽到頁：找節慶主持人（或卡普拉職員）對話，面板裡有「每日簽到」。
 const accountKey = "ro-survivors.account.v1";
+const charactersKey = "ro-survivors.characters.v1";
+// 每天加 1 件金色傳說裝備（quality 4 / tier 2，伺服器隨機抽一般裝備，
+// 排除王/塔/活動專屬）；部位依天數順序，第 7 天武器依目前角色職業。
+export const DAILY_GEAR_SLOTS = ["頭上", "頭中", "頭下", "鎧甲", "披肩", "鞋子", "武器"];
 
 // 固定獎勵（顯示用；隨機部分由伺服器決定，畫面只寫 ？？）
 // randomBall: 隨機扭蛋球素材 id（數量伺服器隨機）；randomCard: 隨機王卡
 export const DAILY_REWARDS = [
-  { kafra: 20000, dust: 200, materials: { 984: 5, 985: 5, 25761: 9 } },
-  { kafra: 30000, dust: 300, materials: { 984: 8, 985: 8 }, randomBall: 25761 },
-  { kafra: 40000, dust: 400, materials: { 1011: 20, 984: 10, 985: 10 }, randomBall: 25761 },
-  { kafra: 50000, dust: 500, materials: { 984: 15, 985: 15 }, randomBall: 25761 },
-  { kafra: 70000, dust: 700, materials: { 984: 20, 985: 20 }, randomBall: 25761 },
-  { kafra: 100000, dust: 900, materials: { 984: 25, 985: 25 }, randomBall: 25761 },
-  { kafra: 150000, dust: 1500, materials: { 984: 40, 985: 40 }, randomBall: 25764, randomCard: true },
+  { kafra: 20000, dust: 200, materials: { 984: 5, 985: 5, 25761: 9 }, gearSlot: "頭上" },
+  { kafra: 30000, dust: 300, materials: { 984: 8, 985: 8 }, randomBall: 25761, gearSlot: "頭中" },
+  { kafra: 40000, dust: 400, materials: { 1011: 20, 984: 10, 985: 10 }, randomBall: 25761, gearSlot: "頭下" },
+  { kafra: 50000, dust: 500, materials: { 984: 15, 985: 15 }, randomBall: 25761, gearSlot: "鎧甲" },
+  { kafra: 70000, dust: 700, materials: { 984: 20, 985: 20 }, randomBall: 25761, gearSlot: "披肩" },
+  { kafra: 100000, dust: 900, materials: { 984: 25, 985: 25 }, randomBall: 25761, gearSlot: "鞋子" },
+  { kafra: 150000, dust: 1500, materials: { 984: 40, 985: 40 }, randomBall: 25764, randomCard: true, gearSlot: "武器" },
 ];
 const MATERIAL_NAMES = {
   1010: "Phracon", 1011: "Emveretarcon", 984: "神之金屬", 985: "鋁",
@@ -62,6 +66,9 @@ export function rewardText(reward) {
   for (const [id, qty] of Object.entries(reward?.cards ?? {})) {
     parts.push(`${BOSS_CARD_NAMES[id] ?? `卡片 ${id}`} ×${qty}`);
   }
+  for (const entry of reward?.gear ?? []) {
+    parts.push(`傳說${entry.slot ?? "裝備"} #${entry.itemId}（T${entry.tier ?? 2}）`);
+  }
   return parts.join("、");
 }
 // 預覽列（固定顯示數量，隨機只寫 ？？／隨機王卡，不洩漏範圍）
@@ -76,6 +83,7 @@ export function previewRows(reward) {
   if (reward?.randomBall) rows.push({ img: `./assets/items/${reward.randomBall}.png`,
     icon: "🎁", label: MATERIAL_NAMES[reward.randomBall], qty: "？？" });
   if (reward?.randomCard) rows.push({ icon: "🃏", label: "隨機王卡", qty: "？？" });
+  if (reward?.gearSlot) rows.push({ icon: "👑", label: `傳說${reward.gearSlot}裝備`, qty: "？？" });
   return rows;
 }
 
@@ -90,6 +98,23 @@ export function applyReward(account, reward) {
   account.cards ??= {};
   if (isQty(reward?.kafra)) account.kafra += reward.kafra;
   if (isQty(reward?.dust)) account.dust += reward.dust;
+  account.inventory ??= [];
+  if (Array.isArray(reward?.gear)) {
+    for (const entry of reward.gear.slice(0, 20)) {
+      const itemId = Number(entry?.itemId);
+      const qty = Math.min(99, Number(entry?.qty) || 0);
+      if (!Number.isSafeInteger(itemId) || itemId <= 0 || qty <= 0) continue;
+      for (let i = 0; i < qty; i++) {
+        account.inventory.push({
+          uid: `daily-${Date.now()}-${Math.floor(Math.random() * 1e9)}-${i}`,
+          itemId,
+          quality: Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)),
+          tier: Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1)),
+          affixes: [], cards: [], isNew: true,
+        });
+      }
+    }
+  }
   for (const field of ["materials", "cards"]) {
     for (const [id, qty] of Object.entries(reward?.[field] ?? {})) {
       if (!/^[\w.-]{1,40}$/.test(id) || id === "__proto__" || !isQty(qty)) continue;
@@ -106,6 +131,27 @@ const rowHTML = row => `<div class="daily-row">
     : `<span class="daily-ic">${row.icon}</span>`}
   <span class="daily-label">${esc(row.label)}</span>
   <b>×${typeof row.qty === "number" ? row.qty.toLocaleString() : esc(row.qty)}</b></div>`;
+
+// 目前角色：廣場 #pb-name 比對 characters，找不到退回最高等角色
+export function currentCharacter(characters, name) {
+  const list = Array.isArray(characters) ? characters : [];
+  if (!list.length) return null;
+  const byName = name && list.find(c => c?.name === name);
+  if (byName) return byName;
+  return [...list].sort((a, b) =>
+    ((b.level ?? 1) * 1000 + (b.jobLevel ?? 1)) - ((a.level ?? 1) * 1000 + (a.jobLevel ?? 1)))[0];
+}
+function currentJobGender() {
+  try {
+    const characters = JSON.parse(localStorage.getItem(charactersKey)) ?? [];
+    const name = document.getElementById("pb-name")?.textContent?.trim();
+    const character = currentCharacter(characters, name);
+    return {
+      p_job: String(character?.job ?? character?.look?.job ?? "").slice(0, 40) || null,
+      p_gender: ["m", "f"].includes(character?.look?.gender) ? character.look.gender : null,
+    };
+  } catch { return { p_job: null, p_gender: null }; }
+}
 
 async function init() {
   const { getSupabaseClient } = await import("./standalone-supabase.js");
@@ -196,7 +242,7 @@ async function init() {
       claimButton.disabled = true;
       claimButton.textContent = "簽到中…";
       try {
-        const { data, error } = await client.rpc("claim_daily");
+        const { data, error } = await client.rpc("claim_daily", currentJobGender());
         if (error) throw error;
         const result = Array.isArray(data) ? data[0] : data;
         if (!result?.reward) throw new Error("claim_daily 無回傳");
@@ -216,7 +262,11 @@ async function init() {
           materials: result.reward.materials,
         }).map(rowHTML).join("") + Object.entries(result.reward.cards ?? {}).map(([id, qty]) =>
           rowHTML({ img: `./assets/cards/${id}.png`, icon: "🃏",
-            label: BOSS_CARD_NAMES[id] ?? `卡片 ${id}`, qty })).join("");
+            label: BOSS_CARD_NAMES[id] ?? `卡片 ${id}`, qty })).join("") +
+          (result.reward.gear ?? []).map(entry =>
+            rowHTML({ img: `./assets/items/${entry.itemId}.png`, icon: "👑",
+              label: `傳說${entry.slot ?? "裝備"} #${entry.itemId}（T${entry.tier ?? 2}）`,
+              qty: entry.qty ?? 1 })).join("");
         claimButton.disabled = false;
         claimButton.textContent = "確定";
         claimButton.onclick = () => location.reload();
