@@ -34,12 +34,76 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
-    <script type="module" src="./standalone-cloud-save.js"></script>
-    <script type="module" src="./standalone-gm.js"></script>
-    <script type="module" src="./standalone-grants.js"></script>
-    <script type="module" src="./standalone-leaderboard.js"></script>
-    <script type="module" src="./standalone-trade.js"></script>
-    <script type="module" src="./standalone-daily.js"></script>
+    <script>
+      // Fork modules (cloud save / GM / grants / leaderboard / trade / daily):
+      // load after the main game is idle so they never compete with first load.
+      (function () {
+        var mods = [
+          "./standalone-cloud-save.js",
+          "./standalone-gm.js",
+          "./standalone-grants.js",
+          "./standalone-leaderboard.js",
+          "./standalone-trade.js",
+          "./standalone-daily.js"
+        ];
+        var started = false;
+        function loadForkModules() {
+          if (started) return;
+          started = true;
+          mods.forEach(function (src) {
+            var s = document.createElement("script");
+            s.type = "module";
+            s.src = src;
+            document.head.appendChild(s);
+          });
+        }
+        function schedule() {
+          if ("requestIdleCallback" in window) {
+            requestIdleCallback(loadForkModules, { timeout: 8000 });
+          } else {
+            setTimeout(loadForkModules, 1500);
+          }
+        }
+        if (document.readyState === "complete") schedule();
+        else window.addEventListener("load", schedule, { once: true });
+        // Hard fallback: never leave fork features unloaded.
+        setTimeout(loadForkModules, 15000);
+      })();
+      // Watchdog: if splash is still stuck on Cargando after 20s, offer cache clear.
+      (function () {
+        setTimeout(function () {
+          var btn = document.getElementById("sp-play");
+          if (!btn || !btn.disabled || !/Cargando/.test(btn.textContent || "")) return;
+          if (document.getElementById("ro-watchdog")) return;
+          var box = document.createElement("div");
+          box.id = "ro-watchdog";
+          box.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#fff;border:2px solid #8fa8de;border-radius:14px;padding:14px 18px;max-width:88vw;text-align:center;font-family:sans-serif;color:#234;box-shadow:0 6px 24px rgba(0,0,0,.25)";
+          box.innerHTML = "<div style='margin-bottom:10px;font-weight:700'>載入比較久，可能是舊快取卡住了。<br>點下面按鈕清除快取重新載入（存檔在雲端，不會不見）。</div>";
+          var b = document.createElement("button");
+          b.textContent = "清除快取重新載入";
+          b.style.cssText = "background:#5b83d6;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px;font-weight:700;cursor:pointer";
+          b.onclick = function () {
+            if (sessionStorage.getItem("ro-watchdog-cleared")) { location.reload(); return; }
+            sessionStorage.setItem("ro-watchdog-cleared", "1");
+            var jobs = [];
+            if ("serviceWorker" in navigator) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+                return Promise.all(rs.map(function (r) { return r.unregister(); }));
+              }).catch(function () {}));
+            }
+            if ("caches" in window) {
+              jobs.push(caches.keys().then(function (keys) {
+                return Promise.all(keys.filter(function (k) { return k.indexOf("ro-") === 0; })
+                  .map(function (k) { return caches.delete(k); }));
+              }).catch(function () {}));
+            }
+            Promise.all(jobs).then(function () { location.reload(); });
+          };
+          box.appendChild(b);
+          document.body.appendChild(box);
+        }, 20000);
+      })();
+    </script>
     <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
     <link rel="modulepreload" crossorigin href="./build/TextStyle-CK9MK7vO.js">
