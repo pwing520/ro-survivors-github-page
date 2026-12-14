@@ -33,7 +33,6 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
     <script>
       // Fork modules (cloud save / GM / grants / leaderboard / trade / daily):
       // load after the main game is idle so they never compete with first load.
@@ -43,7 +42,8 @@
           "./standalone-gm.js",
           "./standalone-grants.js",
           "./standalone-leaderboard.js",
-          "./standalone-trade.js"
+          "./standalone-trade.js",
+          "./standalone-daily.js"
         ];
         var started = false;
         function loadForkModules() {
@@ -103,12 +103,19 @@
         }, 20000);
       })();
     </script>
+    <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
+    <script type="module" src="./standalone-cloud-save.js"></script>
+    <script type="module" src="./standalone-gm.js"></script>
+    <script type="module" src="./standalone-grants.js"></script>
+    <script type="module" src="./standalone-leaderboard.js"></script>
+    <script type="module" src="./standalone-trade.js"></script>
     <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
     <link rel="modulepreload" crossorigin href="./build/TextStyle-CK9MK7vO.js">
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./standalone-content.css">
+    <link rel="stylesheet" href="./save-transfer.css">
     <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./standalone-town.css">
   <link rel="stylesheet" href="./standalone-town-rooms.css">
@@ -293,10 +300,17 @@
     <div id="charselect" class="overlay menu hidden">
       <div class="brand"><div class="brand-name"><span>RO</span><b>Survivors</b></div><small>Un survivors inspirado en Ragnarok Online</small></div>
       <div class="ro-window select-window">
-        <div class="ro-title">Selección de personaje</div>
+        <div class="ro-title">
+          <span>Selección de personaje</span>
+          <div id="save-code-actions" class="hidden">
+            <button class="ro-btn small" type="button" id="save-copy-code">Copy save code</button>
+            <button class="ro-btn small" type="button" id="save-paste-code">Paste save code</button>
+          </div>
+        </div>
         <div id="save-transfer-actions" class="hidden">
           <button class="ro-btn small" type="button" id="save-export">Export save</button>
           <button class="ro-btn small" type="button" id="save-import">Import save</button>
+          <button class="ro-btn small" type="button" id="save-history">Save history</button>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
         </div>
         <div class="ro-body">
