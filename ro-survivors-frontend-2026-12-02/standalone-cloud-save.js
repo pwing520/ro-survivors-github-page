@@ -23,14 +23,14 @@ const GAIN_LIMITS = {
   materials: [999, 9_999],
   cards: [99, 999],
   jewels: [99, 999],
-  inventory: [50, 200],
+  inventory: [500, 2000],
   level: [50, 50],
   jobLevel: [50, 50],
 };
 // 第一次上傳（雲端還沒有基準）時的絕對上限
 const FIRST_UPLOAD_CAPS = {
   kafra: 5_000_000, dust: 1_000_000, zeny: 100_000_000,
-  materials: 99_999, cards: 999, jewels: 999, inventory: 2_000,
+  materials: 99_999, cards: 999, jewels: 999, inventory: 10_000,
 };
 const LEVEL_CAP = 150; // 基本等級絕對上限（遊戲上限約 99，留餘裕）
 const JOB_LEVEL_CAP = 100; // 職業等級上限（進階二轉 100）
