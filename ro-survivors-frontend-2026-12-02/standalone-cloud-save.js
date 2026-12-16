@@ -18,7 +18,8 @@ const restoredMessageKey = "ro-cloud-restored-message";
 // 增量門檻：[基礎額度, 每小時額度]；絕對上限另見 validateSave
 const GAIN_LIMITS = {
   kafra: [20_000, 300_000],
-  dust: [5_000, 100_000],
+  // Dust 可由一次賣/分解大量裝備取得，基礎額度需涵蓋整批出售，避免正常賣裝被還原。
+  dust: [200_000, 500_000],
   zeny: [100_000, 3_000_000],
   materials: [999, 9_999],
   cards: [99, 999],
