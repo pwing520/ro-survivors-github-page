@@ -48,6 +48,20 @@ async function verifiedResponse(url, expected) {
   throw new Error('Stale deployment: ' + url);
 }
 
+// Fork-only: reuse bytes already in Cache Storage when their hash still
+// matches this deployment, instead of refetching the whole precache list
+// on every update. Files without a hash (connection config) always refetch.
+async function reusableResponse(url, hash) {
+  if (!hash || typeof caches.match !== 'function') return null;
+  try {
+    const hit = await caches.match(url, { ignoreVary: true });
+    if (hit?.status === 200 && await matchesHash(hit, hash)) return hit.clone();
+  } catch {
+    // Fall through to the verified network fetch below.
+  }
+  return null;
+}
+
 async function precache() {
   const shell = await caches.open(SHELL);
   const assets = await caches.open(ASSETS);
@@ -58,7 +72,7 @@ async function precache() {
       // Original-file fallback requires a network. Never replace a working
       // offline version until the entire startup set has been stored.
       const cache = url.startsWith('assets/') ? assets : shell;
-      const response = await verifiedResponse(url, hash);
+      const response = await reusableResponse(url, hash) ?? await verifiedResponse(url, hash);
       await cache.put(url, response);
       loaded += size;
       void report(false);
