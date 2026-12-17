@@ -38,14 +38,12 @@ function describeGear(entry) {
   const jewels = (entry.jewels ?? []).filter(Boolean);
   if (jewels.length) lines.push("寶石：" + jewels.map(j => typeof j === "object" ? (j.id ?? JSON.stringify(j)) : j).join("、"));
   if (entry.safe) lines.push("安全強化：" + entry.safe);
-  return lines.join("
-");
+  return lines.join("\n");
 }
 function describeStack(kind, id, qty) {
   const name = kind === "material" ? (MATERIAL_NAMES[id] ?? "素材 " + id) : kind === "card" ? "卡片 " + id : kind === "jewel" ? "寶石 " + id : String(id);
   const desc = String(id) === "25764" ? "白蛇扭蛋：開啟可抽白素貞相關獎勵" : String(id) === "25761" ? "節慶扭蛋：開啟可抽節慶獎勵" : "";
-  return [name, "ID：" + id, qty != null ? "數量：" + qty : "", desc].filter(Boolean).join("
-");
+  return [name, "ID：" + id, qty != null ? "數量：" + qty : "", desc].filter(Boolean).join("\n");
 }
 function payloadRows(payload) {
 const rows = [];
