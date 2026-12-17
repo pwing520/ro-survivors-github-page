@@ -42,6 +42,11 @@ const MATERIALS = [
   [11723, "素材 11723"],
 ];
 // 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
+// 轉蛋/扭蛋球（materials 類道具；ID 來源：遊戲扭蛋與測試資料，25764 白素貞、25761 節慶）
+const GACHA_BALLS = [
+  [25764, "白蛇扭蛋球（白素貞）"],
+  [25761, "節慶扭蛋球"],
+];
 const CARDS = [4003, 4007, 4085, 4143, 4144];
 
 const readJSON = (key, fallback) => {
@@ -192,6 +197,10 @@ function openPanel(gearIds) {
   const status = el("div", `目前 Kafra ${account.kafra} · Dust ${account.dust} · 角色 ${characters.length} 個`, "opacity:.8");
   const pendingBox = el("div", "尚未套用任何變更", "white-space:pre-wrap;color:#ffd479");
   box.append(title, status);
+  const gmSearch = el("input", null, "width:100%;box-sizing:border-box;padding:6px 8px");
+  gmSearch.placeholder = "搜尋 GM 分類（例如：白蛇、扭蛋、卡片、裝備、稱號）";
+  gmSearch.addEventListener("input", () => { const q = gmSearch.value.trim().toLowerCase(); for (const s of box.querySelectorAll("[data-gm-section]")) s.style.display = !q || s.textContent.toLowerCase().includes(q) ? "" : "none"; });
+  box.append(gmSearch);
 
   const section = name => {
     const wrap = el("div", null, "border-top:1px solid #444;margin-top:10px;padding-top:8px");
@@ -260,8 +269,18 @@ function openPanel(gearIds) {
   }));
 
   // 卡片
-  const cards = section("卡片");
-  const cardSelect = el("select");
+  // 轉蛋/扭蛋球（materials 類道具；ID 來源：遊戲扭蛋與測試資料，25764 白素貞、25761 節慶）
+const GACHA_BALLS = [
+  [25764, "白蛇扭蛋球（白素貞）"],
+  [25761, "節慶扭蛋球"],
+];
+const CARDS = section("卡片");
+  // 轉蛋/扭蛋球（materials 類道具；ID 來源：遊戲扭蛋與測試資料，25764 白素貞、25761 節慶）
+const GACHA_BALLS = [
+  [25764, "白蛇扭蛋球（白素貞）"],
+  [25761, "節慶扭蛋球"],
+];
+const CARDSelect = el("select");
   for (const id of CARDS) {
     const option = el("option", `卡片 ${id}（目前 ${account.cards[id] ?? 0}）`);
     option.value = id;
@@ -384,6 +403,9 @@ function openPanel(gearIds) {
     grantMaterialSelect.append(option);
   }
   const grantMaterialQty = numInput(0);
+  const grantGachaSelect = el("select");
+  for (const [id, name] of GACHA_BALLS) { const option = el("option", "轉蛋：" + name); option.value = id; grantGachaSelect.append(option); }
+  const grantGachaQty = numInput(0);
   const grantCardSelect = el("select");
   for (const id of CARDS) {
     const option = el("option", `卡片 ${id}`);
@@ -421,6 +443,7 @@ function openPanel(gearIds) {
   row(grantsSection, el("span", "標題"), grantTitle);
   row(grantsSection, el("span", "Kafra"), grantKafra, el("span", "Dust"), grantDust);
   row(grantsSection, grantMaterialSelect, el("span", "×"), grantMaterialQty);
+  row(grantsSection, grantGachaSelect, el("span", "×"), grantGachaQty);
   row(grantsSection, grantCardSelect, el("span", "×"), grantCardQty);
   row(grantsSection, grantGearSelect, el("span", "×"), grantGearQty,
     el("span", "quality"), grantGearQuality, el("span", "tier"), grantGearTier);
@@ -430,7 +453,8 @@ function openPanel(gearIds) {
     if (amount(grantKafra)) payload.kafra = amount(grantKafra);
     if (amount(grantDust)) payload.dust = amount(grantDust);
     if (amount(grantMaterialQty)) payload.materials = { [grantMaterialSelect.value]: amount(grantMaterialQty) };
-    if (amount(grantCardQty)) payload.cards = { [grantCardSelect.value]: amount(grantCardQty) };
+    if (amount(grantGachaQty)) payload.materials = { ...(payload.materials ?? {}), [grantGachaSelect.value]: amount(grantGachaQty) };
+      if (amount(grantCardQty)) payload.cards = { [grantCardSelect.value]: amount(grantCardQty) };
     if (amount(grantGearQty) && grantGearSelect.value) payload.gear = [{
       itemId: Number(grantGearSelect.value), qty: amount(grantGearQty),
       quality: Math.max(0, Math.floor(Number(grantGearQuality.value)) || 0),
