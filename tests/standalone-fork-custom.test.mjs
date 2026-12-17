@@ -34,6 +34,7 @@ test("world boss: Maya respawns immediately, previous settles", () => {
   const boss = createWorldBoss({ now: () => at, respawnSeconds: 0, firstPool: 1000 });
   const first = boss.view("anon:a", at);
   assert.equal(first.active, true);
+at += 60_000;
   const report = boss.report({ kind: "anon", id: "a", name: "A", job: "騎士", eventId: first.event.id, runId: "r1", seq: 1, points: 1000, at });
   assert.equal(report.accepted, 1000);
   at += 1000;
