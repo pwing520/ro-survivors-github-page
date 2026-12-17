@@ -26,7 +26,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
   const windowAt = at => worldBossWindow(at, { times, minutes });
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
-  let pool = firstPool, event = null, dirty = false, noticed = null;
+  if (respawnSeconds != null && (!Number.isFinite(respawnSeconds) || respawnSeconds < 0 || respawnSeconds > 86400)) throw new RangeError("WORLD_BOSS_RESPAWN_SECONDS must be 0-86400");
+  // previous: finished event kept for settlement after an immediate respawn.
+  let pool = firstPool, event = null, previous = null, dirty = false, noticed = null;
   // Announcements for the south gate stream (party-server.mjs): "soon" before an
   // event, "open" when it starts, and the feed entries in WORLD_BOSS_NOTICES.
   const listeners = new Set();
