@@ -10,7 +10,7 @@ const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const MATERIAL_NAMES = {
 1010: "Phracon", 1011: "Emveretarcon", 984: "神之金屬", 985: "鋁",
-7620: "濃縮神之金屬", 7619: "濃縮鋁",
+25761: "節慶扭蛋球", 25764: "白蛇扭蛋球（白素貞）", 7620: "濃縮神之金屬", 7619: "濃縮鋁",
 };
 const readJSON = (key, fallback) => {
 try { return JSON.parse(localStorage.getItem(key))?? fallback;} catch { return fallback;}
