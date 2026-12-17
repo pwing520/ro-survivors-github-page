@@ -581,6 +581,10 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   const env=process.env,worldBoss=env.WORLD_BOSS==="off"?null:createWorldBoss({
     times:env.WORLD_BOSS_TIMES==="always"?"always":env.WORLD_BOSS_TIMES?env.WORLD_BOSS_TIMES.split(",").map(time=>time.trim()).filter(time=>/^\d{2}:\d{2}$/.test(time)):undefined,
     minutes:env.WORLD_BOSS_MINUTES?Number(env.WORLD_BOSS_MINUTES):undefined,
+  // Maya respawns immediately by default in always mode (farm card/pet egg
+  // back to back); WORLD_BOSS_RESPAWN_SECONDS=off restores the hourly wait,
+  // a number sets that many seconds. Specific WORLD_BOSS_TIMES keep schedule.
+  respawnSeconds:env.WORLD_BOSS_RESPAWN_SECONDS==="off"?null:env.WORLD_BOSS_RESPAWN_SECONDS?Number(env.WORLD_BOSS_RESPAWN_SECONDS):(!env.WORLD_BOSS_TIMES||env.WORLD_BOSS_TIMES==="always"?0:null),
     firstPool:env.WORLD_BOSS_FIRST_POOL?Number(env.WORLD_BOSS_FIRST_POOL):undefined,
     file:env.WORLD_BOSS_FILE||null,log:message=>console.log(message)});
   const trustedProxies=(env.PARTY_TRUSTED_PROXIES??"").split(",").map(ip=>ip.trim()).filter(Boolean);

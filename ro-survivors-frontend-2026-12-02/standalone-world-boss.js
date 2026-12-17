@@ -85,7 +85,7 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
     open() { const event = run.state?.event; return !!run.state?.active && !!event && !event.result && run.ours(); },
     ours() { const event = run.state?.event; return !run.eventId || !event || event.id === run.eventId; },
     // How this run's event ended, if it has: a newer event means its time ran out.
-    over() { const event = run.state?.event; return !event ? null : !run.ours() ? "escaped" : event.result; },
+    over() { const prev = run.state?.previous?.event; if (prev && prev.id === run.eventId) return prev.result; const event = run.state?.event; return !event ? null : !run.ours() ? "escaped" : event.result; },
     claimRankReward() { return claimMayaRankReward(run, endpoint, fetchImpl); },
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     flush() {
@@ -113,6 +113,10 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
           return;
         }
         run.state = answer; run.failures = 0; run.receivedAt = Date.now();
+          // Immediate respawn: the next event is already open and this run's
+          // finished event arrives as `previous`; settle against it (victory,
+          // participation and rank), not against the new event.
+          if (answer.previous?.event?.id && answer.previous.event.id === run.eventId && answer.event?.id !== run.eventId) run.state = { ...answer, active: false, event: answer.previous.event, me: answer.previous.me };
         run.eventId ??= answer.event?.id ?? null;
         if (run.open()) run.joined = true;
         if (batch) {

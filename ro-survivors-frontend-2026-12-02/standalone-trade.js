@@ -10,7 +10,7 @@ const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const MATERIAL_NAMES = {
 1010: "Phracon", 1011: "Emveretarcon", 984: "神之金屬", 985: "鋁",
-7620: "濃縮神之金屬", 7619: "濃縮鋁",
+25761: "節慶扭蛋球", 25764: "白蛇扭蛋球（白素貞）", 7620: "濃縮神之金屬", 7619: "濃縮鋁",
 };
 const readJSON = (key, fallback) => {
 try { return JSON.parse(localStorage.getItem(key))?? fallback;} catch { return fallback;}
@@ -20,6 +20,31 @@ const esc = text => String(text?? "").replace(/[&<>"']/g,
 ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 
 // ---------- payload 工具 ----------
+const STAT_LABELS = { atk: "攻擊", matk: "魔攻", def: "防禦", mdef: "魔防", hp: "HP", sp: "SP", str: "STR", agi: "AGI", vit: "VIT", int: "INT", dex: "DEX", luk: "LUK", crit: "暴擊", aspd: "攻速", hit: "命中", flee: "迴避" };
+const statLabel = stat => STAT_LABELS[stat] ?? String(stat ?? "");
+function describeGear(entry) {
+  if (!entry) return "裝備";
+  const lines = ["裝備 " + (entry.itemId ?? "")];
+  if (entry.quality) lines.push("品質：" + entry.quality);
+  if (entry.tier != null) lines.push("階級：T" + entry.tier);
+  if (entry.refine) lines.push("強化：+" + entry.refine);
+  if (entry.ilvl != null) lines.push("物品等級：" + entry.ilvl);
+  if (entry.slot) lines.push("部位：" + entry.slot);
+  const job = entry.job ?? entry.jobs ?? entry.reqJob ?? entry.jobReq;
+  if (job) lines.push("職業限制：" + (Array.isArray(job) ? job.join("、") : job));
+  for (const affix of entry.affixes ?? []) { if (!affix) continue; const value = affix.value != null ? (affix.value > 0 ? "+" : "") + affix.value : ""; lines.push(statLabel(affix.stat ?? affix.key ?? affix.type) + " " + value + (affix.skill ? "（" + affix.skill + "）" : "")); }
+  const cards = (entry.cards ?? []).filter(Boolean);
+  if (cards.length) lines.push("插卡：" + cards.join("、"));
+  const jewels = (entry.jewels ?? []).filter(Boolean);
+  if (jewels.length) lines.push("寶石：" + jewels.map(j => typeof j === "object" ? (j.id ?? JSON.stringify(j)) : j).join("、"));
+  if (entry.safe) lines.push("安全強化：" + entry.safe);
+  return lines.join("\n");
+}
+function describeStack(kind, id, qty) {
+  const name = kind === "material" ? (MATERIAL_NAMES[id] ?? "素材 " + id) : kind === "card" ? "卡片 " + id : kind === "jewel" ? "寶石 " + id : String(id);
+  const desc = String(id) === "25764" ? "白蛇扭蛋：開啟可抽白素貞相關獎勵" : String(id) === "25761" ? "節慶扭蛋：開啟可抽節慶獎勵" : "";
+  return [name, "ID：" + id, qty != null ? "數量：" + qty : "", desc].filter(Boolean).join("\n");
+}
 function payloadRows(payload) {
 const rows = [];
 if (isQty(payload?.kafra)) rows.push({ icon: "🪙", label: "Kafra 點數", qty: payload.kafra});
@@ -34,7 +59,7 @@ for (const [id, qty] of Object.entries(map)) {
 if (!/^[\w.-]{1,40}$/.test(id) || id === "__proto__" ||!isQty(qty)) continue;
 const name = field === "materials"? (MATERIAL_NAMES[id]?? `素材 ${id}`)
 : field === "cards"? `卡片 ${id}`: `寶石 ${id}`;
-rows.push({ img: dir? `./assets/${dir}/${id}.png`: null, icon: "💎", label: name, qty});
+rows.push({ img: dir? `./assets/${dir}/${id}.png`: null, icon: "💎", label: name, qty, tip: describeStack(field === "materials" ? "material" : field === "cards" ? "card" : "jewel", id, qty)});
 }
 }
 if (Array.isArray(payload?.gearEntries)) {
@@ -43,7 +68,7 @@ const itemId = Number(entry?.itemId);
 if (!Number.isSafeInteger(itemId) || itemId <= 0) continue;
 rows.push({
 img: `./assets/items/${itemId}.png`, icon: "🗡️",
-label: `裝備 ${itemId}（品質 ${entry.quality?? 0} / 階級 ${entry.tier?? 1}）`, qty: 1,
+label: `裝備 ${itemId}（品質 ${entry.quality?? 0} / 階級 ${entry.tier?? 1}）`, qty: 1, tip: describeGear(entry),
 });
 }
 }
@@ -201,7 +226,19 @@ if (!client) return;
 
 const style = document.createElement("style");
 style.textContent = STYLE;
-document.head.append(style);
+style.textContent += ".rt-tip{position:fixed;z-index:100000;pointer-events:none;max-width:min(320px,90vw);white-space:pre-line;background:rgba(20,16,12,.96);color:#f5e9d0;border:1px solid #c9a86a;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.5)}";
+  document.head.append(style);
+  // Hover/focus/tap tooltip for trade items (bag cells + both offer columns).
+  if (!document.getElementById("ro-trade-tip")) {
+    const tip = document.createElement("div"); tip.id = "ro-trade-tip"; tip.className = "rt-tip"; tip.style.display = "none"; document.body.append(tip);
+    const showTip = el => { const text = el?.dataset?.tip; if (!text) return; tip.textContent = text; tip.style.display = "block"; const r = el.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = (r.bottom + tip.offsetHeight + 12 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - tip.offsetHeight - 6)) + "px"; };
+    const hideTip = () => { tip.style.display = "none"; };
+    document.addEventListener("mouseover", e => { const el = e.target.closest?.("#ro-trade-overlay [data-tip]"); if (el) showTip(el); });
+    document.addEventListener("mouseout", e => { if (e.target.closest?.("#ro-trade-overlay [data-tip]")) hideTip(); });
+    document.addEventListener("focusin", e => { const el = e.target.closest?.("#ro-trade-overlay [data-tip]"); if (el) showTip(el); });
+    document.addEventListener("focusout", hideTip);
+    document.addEventListener("click", e => { const el = e.target.closest?.("#ro-trade-overlay [data-tip]"); if (el) showTip(el); else hideTip(); });
+  }
 
 let user = null;
 const myName = () => {
@@ -425,14 +462,14 @@ if (!(qty > 0)) continue;
 const label = field === "materials"? (MATERIAL_NAMES[id]?? `素材 ${id}`)
 : field === "cards"? `卡片 ${id}`: `寶石 ${id}`;
 cells.push({ key: `${field}:${id}`, kind: field, id, label, icon,
-img: dir? `./assets/${dir}/${id}.png`: null, owned: qty});
+img: dir? `./assets/${dir}/${id}.png`: null, owned: qty, tip: describeStack(field === "materials" ? "material" : field === "cards" ? "card" : "jewel", id, qty) });
 }
 }
 for (const entry of account.inventory?? []) {
 if (!entry?.uid ||!(Number(entry.itemId) > 0)) continue;
 cells.push({ key: `gear:${entry.uid}`, kind: "gear", entry, owned: 1,
 label: `裝備 ${entry.itemId} Q${entry.quality?? 0}/T${entry.tier?? 1}`,
-img: `./assets/items/${entry.itemId}.png`, icon: "🗡️"});
+img: `./assets/items/${entry.itemId}.png`, icon: "🗡️", tip: describeGear(entry) });
 }
 return cells;
 }
@@ -462,7 +499,7 @@ const leftBox = view.body.querySelector("[data-left]");
 const rightBox = view.body.querySelector("[data-right]");
 const grid = view.body.querySelector("[data-grid]");
 const rowHTML = (row, removeKey) => `
-<div class="rt-row">${row.img
+<div class="rt-row" tabindex="0" data-tip="${esc(row.tip ?? row.label)}">${row.img
 ? `<img src="${esc(row.img)}" alt="" onerror="this.outerHTML='<span>${row.icon}</span>'">`
 : `<span>${row.icon}</span>`}
 <span>${esc(row.label)}</span><span class="rt-qty">×${row.qty}</span>
@@ -474,18 +511,18 @@ leftBox.innerHTML = leftRows
 : `<div class="rt-hint">（無物品）</div>`)
 : staged.size
 ? [...staged.entries()].map(([key, item]) =>
-rowHTML({ img: item.img, icon: item.icon, label: item.label, qty: item.qty}, key)).join("")
+rowHTML({ img: item.img, icon: item.icon, label: item.label, qty: item.qty, tip: item.tip}, key)).join("")
 : `<div class="rt-hint">點下方倉庫的物品放進來</div>`;
 rightBox.innerHTML = leftPayload
 ? (staged.size
 ? [...staged.entries()].map(([key, item]) =>
-rowHTML({ img: item.img, icon: item.icon, label: item.label, qty: item.qty}, key)).join("")
+rowHTML({ img: item.img, icon: item.icon, label: item.label, qty: item.qty, tip: item.tip}, key)).join("")
 : `<div class="rt-hint">${esc(rightHint?? "點下方倉庫放入回禮（也可以不放）")}</div>`)
 : `<div class="rt-hint">${esc(rightHint?? "等對方確認時放入回禮")}</div>`;
 grid.innerHTML = cells.length? cells.map(cell => {
 const used = staged.get(cell.key)?.qty?? 0;
 const left = cell.owned - used;
-return `<button class="rt-cell ${left <= 0? "dim": ""}" data-cell="${esc(cell.key)}" title="${esc(cell.label)}">
+return `<button class="rt-cell ${left <= 0? "dim": ""}" data-cell="${esc(cell.key)}" data-tip="${esc(cell.tip ?? cell.label)}" title="${esc(cell.label)}">
 ${cell.img? `<img src="${esc(cell.img)}" alt="" onerror="this.outerHTML='<span class=rt-ic>${cell.icon}</span>'">`
 : `<span class="rt-ic">${cell.icon}</span>`}
 <span class="rt-lb">${esc(cell.label)}</span><span class="rt-n">${left}</span></button>`;
@@ -693,4 +730,4 @@ if (document.visibilityState === "visible") void refreshBadge(true);
 }
 
 init().catch(error => console.error("Trade init", error));
-export { payloadRows, deductPayload, applyPayload};
+export { payloadRows, deductPayload, applyPayload, describeGear, describeStack };

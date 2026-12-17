@@ -25,16 +25,14 @@ const GAIN_LIMITS = {
   cards: [99, 999],
   jewels: [99, 999],
   inventory: [500, 2000],
-  level: [50, 50],
-  jobLevel: [50, 50],
+  // 等級/職業等級不再防改（多裝置多角色：另一裝置新練角色上傳時不可被還原消失），故不設 level/jobLevel 門檻。
 };
 // 第一次上傳（雲端還沒有基準）時的絕對上限
 const FIRST_UPLOAD_CAPS = {
   kafra: 5_000_000, dust: 1_000_000, zeny: 100_000_000,
   materials: 99_999, cards: 999, jewels: 999, inventory: 10_000,
 };
-const LEVEL_CAP = 150; // 基本等級絕對上限（遊戲上限約 99，留餘裕）
-const JOB_LEVEL_CAP = 100; // 職業等級上限（進階二轉 100）
+// 等級/職業等級/經驗不再設絕對上限防改（多裝置多角色，見上方 GAIN_LIMITS 註解）。
 
 const isValidAmount = value =>
   value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
@@ -97,29 +95,9 @@ function validateSave(local, cloud, elapsedHours, allowance = {}) {
   const cloudInventoryCount = Array.isArray(cloudAccount.inventory) ? cloudAccount.inventory.length : 0;
   checkGain("裝備數量", "inventory", inventoryCount, cloudInventoryCount, allowance.gear ?? 0);
 
-  const cloudCharacters = new Map(charactersOf(cloud).map(c => [c?.id ?? c?.name, c]));
-  for (const character of charactersOf(local)) {
-    if (!character || typeof character !== "object") continue;
-    const label = `角色 ${character.name ?? character.id ?? "?"}`;
-    const before = cloudCharacters.get(character.id ?? character.name);
-    for (const [field, cap] of [["level", LEVEL_CAP], ["jobLevel", JOB_LEVEL_CAP]]) {
-      const value = character[field];
-      if (!isValidAmount(value) || amountOf(value) > cap) {
-        reasons.push(`${label} ${field} 異常（${value}）`);
-        continue;
-      }
-      // 新角色（雲端沒有）以 Lv1 為基準，改出高等新角一樣會被抓
-      if (cloud && amountOf(value) - amountOf(before?.[field] ?? 1) > gainLimit(field)) {
-        reasons.push(`${label} ${field} 暴增（雲端 ${before?.[field] ?? 1} → 本機 ${value}）`);
-      }
-    }
-    for (const field of ["exp", "jobExp"]) {
-      if (!isValidAmount(character[field]) || amountOf(character[field]) > 1e12) {
-        reasons.push(`${label} ${field} 異常（${character[field]}）`);
-      }
-    }
-  }
-
+  // 等級/職業等級/經驗（level/jobLevel/exp/jobExp）不再防改：多裝置多角色時，
+  // 另一裝置新練的角色（雲端尚無此角色）或等級暴增都不可觸發還原消失；
+  // 新增角色本身也不計入任何總和驗證。角色 zeny 沿用下方既有門檻。
   const cloudZeny = cloud ? zenyPaths(cloud) : new Map();
   for (const [path, value] of zenyPaths(local)) {
     // 交易領到的 zeny 進 account.zeny，給予豁免額度（allowance.zeny）
@@ -139,6 +117,30 @@ const progressKeys = new Set([
 const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
 const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
 const metaKey = "ro-survivors.cloud.v1";
+
+// 多裝置多角色：舊裝置上傳時，雲端若有本機沒有的角色（另一裝置新練），
+// 合併保留那些角色（及其 run/stages-seen）再上傳，避免整包覆蓋讓角色消失。
+// 只補雲端獨有角色，不改本機帳號資產；回傳 null 表示無需合併。
+function mergeCloudOnlyCharacters(local, cloud) {
+  if (!cloud?.data) return null;
+  const localCharacters = charactersOf(local);
+  const localIds = new Set(localCharacters.map(c => String(c?.id ?? c?.name ?? "")));
+  const missing = charactersOf(cloud).filter(c => {
+    const id = String(c?.id ?? c?.name ?? "");
+    return id && !localIds.has(id);
+  });
+  if (!missing.length) return null;
+  const data = { ...local.data, [charactersKey]: [...localCharacters, ...missing] };
+  for (const character of missing) {
+    const id = String(character?.id ?? "");
+    if (!id) continue;
+    for (const kind of ["run", "stages-seen"]) {
+      const key = "ro-survivors." + kind + ".v1." + id;
+      if (!(key in data) && key in cloud.data) data[key] = cloud.data[key];
+    }
+  }
+  return { save: { ...local, data }, added: missing.length };
+}
 
 function readProgress() {
   const entries = new Map();
@@ -360,6 +362,8 @@ async function init() {
       const hash = hashSave(save);
       if (!manual && readMeta().hash === hash) { lastRawHash = rawHash; return true; }
       const isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL;
+    let saveToUpload = save;
+    let preservedCharacters = 0;
       if (!isAdmin) {
         const cloud = knownCloud === undefined ? await fetchCloud() : knownCloud;
         // GM 清存檔標記：玩家在線時被清存檔，下一次自動/手動上傳就還原成空存檔，
@@ -393,14 +397,20 @@ async function init() {
           location.reload();
           return false;
         }
+            // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
+      // 上傳前合併保留，避免舊裝置整包覆蓋讓新角色消失（驗證已先以本機存檔通過）。
+      if (cloud && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+        const merged = mergeCloudOnlyCharacters(save, cloud);
+        if (merged) { saveToUpload = merged.save; preservedCharacters = merged.added; }
       }
-      const updatedAt = new Date().toISOString();
+    }
+    const updatedAt = new Date().toISOString();
       const { error } = await client.from("saves")
-        .upsert({ user_id: user.id, data: save, updated_at: updatedAt });
+        .upsert({ user_id: user.id, data: saveToUpload, updated_at: updatedAt });
       if (error) throw error;
       writeMeta({ hash, cloudUpdatedAt: normalizeTime(updatedAt) });
       lastRawHash = rawHash;
-      setStatus(`雲端已上傳 ${new Date().toLocaleTimeString()}`);
+      setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
     } catch (error) {
       console.error("Cloud upload", error);
@@ -510,11 +520,20 @@ async function init() {
         location.reload();
         return true;
       }
-      // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
+      // 兩邊相對上次同步都沒變、卻彼此不同：上傳時合併保留另一裝置角色的結果
+    // （本機 meta 記的是合併前 hash），直接套用雲端讓保留的角色在本機出現，不跳確認。
+    if (!localChanged && !cloudChanged && meta.hash !== undefined && meta.cloudUpdatedAt !== undefined) {
+      if (!isEmptySave(localSave)) backupLocal();
+      applySave(cloud.data);
+      writeMeta({ hash: cloudHash, cloudUpdatedAt });
+      location.reload();
+      return true;
+    }
+    // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
       // 選本機也要通過防改驗證，異常一律還原雲端（只吃雲端）
       const useCloud = confirm(
         `雲端存檔（${new Date(cloud.updated_at).toLocaleString()}）與本機存檔不同。\n` +
-        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（數值異常會被還原成雲端）。");
+        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（另一裝置獨有角色會保留；數值異常會被還原成雲端）。");
       if (useCloud) {
         if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
@@ -694,4 +713,4 @@ async function init() {
 
 init().catch(error => console.error("Cloud save init", error));
 
-export { validateSave, hashSave, stableStringify, isEmptySave };
+export { validateSave, hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
