@@ -21,7 +21,7 @@ import {
 // the escape. Players see the others' entries while they fight.
 //
 // times: "always" for hourly starts, or ["HH:MM", ...] in Taiwan time.
-export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
+export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, respawnSeconds = null,
   firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {}, random = Math.random } = {}) {
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
   const windowAt = at => worldBossWindow(at, { times, minutes });
@@ -44,19 +44,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (Number.isFinite(saved.pool) && saved.pool > 0) pool = (saved.v ?? 1) < 3 ? saved.pool * WORLD_BOSS_POOL_SCALE : saved.pool;
       if ((saved.v ?? 1) < 3) dirty = true;
       for (const [from, to] of saved.aliases ?? []) aliases.set(from, to);
-      if (saved.event?.id) event = { ...saved.event, players: new Map(saved.event.players.map(player => {
-        const key = player.key ?? `anon:${player.pid}`;
-        return [key, { pooled: 0, tokens: WORLD_BOSS_RESERVE, refilledAt: saved.event.startsAt, active: null, ids: [key],
-          ...player, key, runs: new Map(player.runs ?? []) }];
-      })) };
+      const restore = savedEvent => savedEvent?.id ? { ...savedEvent, players: new Map((savedEvent.players ?? []).map(player => { const key = player.key ?? "anon:" + player.pid; return [key, { pooled: 0, tokens: WORLD_BOSS_RESERVE, refilledAt: savedEvent.startsAt, active: null, ids: [key], ...player, key, runs: new Map(player.runs ?? []) }]; })) } : null;
+      event = restore(saved.event);
+      previous = restore(saved.previous);
     } catch (error) {
       if (error.code !== "ENOENT") log(`world boss snapshot unreadable: ${error.message}`);
     }
   }
+  const serializeEvent = of => of ? { ...of, players: [...of.players.values()].map(player => ({ ...player, runs: [...player.runs] })) } : null;
   function save() {
     if (!file || !dirty) return;
     const snapshot = { v: 3, pool, aliases: [...aliases],
-      event: event && { ...event, players: [...event.players.values()].map(player => ({ ...player, runs: [...player.runs] })) } };
+      event: serializeEvent(event), previous: serializeEvent(previous) };
     writeFileSync(`${file}.tmp`, JSON.stringify(snapshot));
     renameSync(`${file}.tmp`, file);
     dirty = false;
@@ -88,22 +87,33 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   }
 
   // Opens the current event, closes an expired one. Called on every request.
+  function openEvent(id, startsAt, endsAt) {
+    event = { id, startsAt, endsAt, max: pool, left: pool, result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
+    dirty = true;
+    log("world boss " + event.id + " opened pool=" + pool);
+    notify("open", { event: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max });
+  }
   function tick(at = now()) {
     if (event && !event.result && at >= event.endsAt) finish("escaped", event.endsAt);
-    const { current, next } = windowAt(at);
-    // A snapshot may still contain a half-hour event from the old schedule.
-    // Never replace it with an earlier start or reopen the same time slot.
-    if (current && (!event || current.startsAt > event.startsAt)) {
-      event = { id: current.id, startsAt: current.startsAt, endsAt: current.endsAt, max: pool, left: pool,
-        result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
-      dirty = true;
-      log(`world boss ${event.id} opened pool=${pool}`);
-      notify("open", { event: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max });
+    // Immediate respawn (respawnSeconds set, e.g. 0): as soon as Maya is
+    // defeated (or escapes), the next event opens with no hourly wait, so
+    // players can farm her card/pet egg back to back. The finished event
+    // moves to `previous` for settlement/rank claims (see view/claim).
+    const respawnAt = event?.result && respawnSeconds != null ? (event.endedAt ?? event.endsAt) + respawnSeconds * 1000 : null;
+    if (respawnAt != null && at >= respawnAt) {
+      previous = event;
+      const startsAt = Math.max(at, event.startsAt + 1);
+      openEvent("maya-" + startsAt, startsAt, startsAt + minutes * 6e4);
+    } else if (respawnAt == null) {
+      const { current } = windowAt(at);
+      // A snapshot may still contain a half-hour event from the old schedule.
+      // Never replace it with an earlier start or reopen the same time slot.
+      if (current && (!event || current.startsAt > event.startsAt)) openEvent(current.id, current.startsAt, current.endsAt);
+      else if (!event && respawnSeconds != null) openEvent("maya-" + at, at, at + minutes * 6e4);
     }
-    // The coming event is announced once, WORLD_BOSS_NOTICE_MINUTES before it, but
-    // not while the current one is still being fought (back-to-back events).
+    const { next } = windowAt(at);
     const fighting = event && !event.result && at >= event.startsAt && at < event.endsAt;
-    if (next && !fighting && next.startsAt - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== next.id && next.id !== event?.id) {
+    if (next && respawnSeconds == null && !fighting && next.startsAt - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== next.id && next.id !== event?.id) {
       noticed = next.id;
       notify("soon", { event: next.id, startsAt: next.startsAt });
     }
@@ -112,17 +122,21 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // listener(type, data) for "soon", "open" and "feed"; returns an unsubscribe.
   function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 
-  function ranking() {
-    return [...event.players.values()].filter(player => player.points > 0).sort((a, b) => b.points - a.points || a.firstAt - b.firstAt);
+  function ranking(of = event) {
+    if (!of) return [];
+    return [...of.players.values()].filter(player => player.points > 0).sort((a, b) => b.points - a.points || a.firstAt - b.firstAt);
   }
 
   function view(key = null, at = now()) {
     tick(at);
     const { next } = windowAt(at);
-    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
-    if (!event) return { ...base, event: null, me: null };
+    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: event?.result && respawnSeconds != null ? (event.endedAt ?? event.endsAt) + respawnSeconds * 1000 : next?.startsAt ?? null };
+    if (!event) return { ...base, event: null, me: null, previous: null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
     const own = key ? event.players.get(resolve(key)) : null;
+    const prevRanked = ranking(previous);
+    const prevOwn = key && previous ? previous.players.get(resolve(key)) : null;
+    const previousView = previous ? { event: { id: previous.id, startsAt: previous.startsAt, endsAt: previous.endsAt, max: previous.max, left: Math.round(previous.left), result: previous.result, endedAt: previous.endedAt, lastHit: previous.lastHit, players: prevRanked.length, top: prevRanked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })) }, me: !key ? null : prevOwn ? { points: Math.floor(prevOwn.points), pooled: Math.floor(prevOwn.pooled), rank: prevRanked.indexOf(prevOwn) + 1 || null } : { points: 0, pooled: 0, rank: null } } : null;
     return { ...base,
       event: { id: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
         share, phase: worldBossPhase(share), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
@@ -130,7 +144,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
       me: !key ? null : own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
-        : { points: 0, pooled: 0, rank: null } };
+        : { points: 0, pooled: 0, rank: null }, previous: previousView };
   }
 
   // A report: points since the run's last accepted report. Sequence numbers only
@@ -203,10 +217,11 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // settlement can recover its receipt. Public views never include it.
   function claimRankReward({ key, run, eventId, claimId }, at = now()) {
     tick(at);
-    if (event?.result !== "defeated" || event.id !== eventId || !event.rankWinners)
+    const target = event?.id === eventId ? event : previous?.id === eventId ? previous : null;
+    if (target?.result !== "defeated" || !target.rankWinners)
       return { status: "ineligible" };
     const owner = resolve(key);
-    const winners = event.rankWinners.filter(winner => resolve(winner.key) === owner);
+    const winners = target.rankWinners.filter(winner => resolve(winner.key) === owner);
     const winner = winners.find(entry => entry.run === run);
     if (!winner) return { status: "ineligible" };
     const claimed = winners.find(entry => entry.receipt);
