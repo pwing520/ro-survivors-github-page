@@ -732,4 +732,4 @@ if (document.visibilityState === "visible") void refreshBadge(true);
 }
 
 init().catch(error => console.error("Trade init", error));
-export { payloadRows, deductPayload, applyPayload};
+export { payloadRows, deductPayload, applyPayload, describeGear, describeStack };
