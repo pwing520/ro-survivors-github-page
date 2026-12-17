@@ -1,0 +1,30 @@
+name: Integrate branches once
+on:
+  push:
+    branches: [fix/gm-gacha]
+    paths: [.github/workflows/integrate-once.yml]
+permissions:
+  contents: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/gm-gacha
+          fetch-depth: 0
+      - name: Merge level/maya/trade branch keeping GM gacha version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin fix/level-and-maya-respawn
+          if git merge-base --is-ancestor origin/fix/level-and-maya-respawn HEAD; then
+            echo "already integrated"
+            exit 0
+          fi
+          git merge --no-commit origin/fix/level-and-maya-respawn || true
+          git checkout --ours -- ro-survivors-frontend-2026-12-02/standalone-gm.js
+          git rm -q .github/workflows/integrate-once.yml
+          git add -A
+          git commit -m "merge: level/maya/trade into gm-gacha (keep GM gacha version)"
+          git push origin HEAD:fix/gm-gacha
