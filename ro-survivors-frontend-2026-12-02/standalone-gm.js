@@ -42,7 +42,7 @@ const MATERIALS = [
   [11723, "素材 11723"],
 ];
 // 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
-const cards = section("卡片");
+const CARDS = [4003, 4007, 4085, 4143, 4144];
   // 轉蛋/扭蛋球（materials 類道具；ID 來源：遊戲扭蛋與測試資料，25764 白素貞、25761 節慶）
 const GACHA_BALLS = [
   [25764, "白蛇扭蛋球（白素貞）"],
