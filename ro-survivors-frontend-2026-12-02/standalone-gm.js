@@ -622,3 +622,67 @@ function openPanel(gearIds) {
 }
 
 init().catch(error => console.error("GM panel init", error));
+// 轉蛋/扭蛋發放 + 面板搜尋（追加注入，不改既有分區與套用流程）：
+// 白蛇扭蛋球 25764、節慶扭蛋球 25761（account.materials 道具，id 來自遊戲素材表）。
+const GACHA_BALLS = [[25764, "白蛇扭蛋球（白素貞）"], [25761, "節慶扭蛋球"]];
+function gachaSelect() {
+  const select = el("select");
+  for (const [id, name] of GACHA_BALLS) {
+    const option = el("option", `${name}（${id}）`);
+    option.value = id;
+    select.append(option);
+  }
+  return select;
+}
+function injectGmExtras(overlay) {
+  if (!overlay || overlay.dataset.gmExtras) return;
+  const box = overlay.firstElementChild;
+  if (!box) return;
+  overlay.dataset.gmExtras = "1";
+  const sections = () => [...box.querySelectorAll(":scope > div")].filter((d) => d.querySelector("h3"));
+  const gmSearch = el("input");
+  gmSearch.type = "search";
+  gmSearch.placeholder = "搜尋分區：白蛇、扭蛋、卡片、裝備、稱號…";
+  gmSearch.style.cssText = "width:100%;padding:8px;border-radius:8px;border:1px solid #555;background:#1c1c22;color:#fff";
+  gmSearch.addEventListener("input", () => {
+    const q = gmSearch.value.trim();
+    for (const s of sections()) s.style.display = !q || s.textContent.includes(q) ? "" : "none";
+  });
+  const first = sections()[0];
+  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch);
+  const wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
+  wrap.append(el("h3", "轉蛋/扭蛋", "margin:0 0 8px;font-size:15px"));
+  const select = gachaSelect();
+  const qty = numInput(10, 1, 9999);
+  wrap.append(row("扭蛋球", select, qty, actionButton("發給自己", () => {
+    const n = amount(qty, 9999);
+    if (!n) return;
+    backupLocal();
+    const account = readJSON(accountKey, {});
+    account.materials ??= {};
+    addToMap(account.materials, select.value, n);
+    localStorage.setItem(accountKey, JSON.stringify(account));
+    location.reload();
+  })));
+  wrap.append(el("div", "發給自己會立即套用並重新整理（套用前自動備份）；全服發放請用下方全服發放區的轉蛋列。", "font-size:12px;opacity:.75"));
+  const cardsSection = sections().find((s) => s.querySelector("h3")?.textContent === "卡片");
+  if (cardsSection) box.insertBefore(wrap, cardsSection); else box.append(wrap);
+  const grants = sections().find((s) => s.querySelector("h3")?.textContent.startsWith("全服發放"));
+  if (grants) {
+    const grantGachaSelect = gachaSelect();
+    const grantGachaQty = numInput(0, 0, 9999);
+    const grantStatus = el("div", "", "font-size:12px;opacity:.85");
+    grants.append(row("轉蛋/扭蛋（全服）", grantGachaSelect, grantGachaQty, actionButton("全服發放轉蛋", async () => {
+      const n = amount(grantGachaQty, 9999);
+      if (!n) { grantStatus.textContent = "數量要大於 0"; return; }
+      if (!confirm(`全服發放 ${grantGachaSelect.selectedOptions[0]?.textContent} ×${n}？所有玩家登入後領取。`)) return;
+      try {
+        const client = await gmSupabaseClient();
+        const { error } = await client.rpc("gm_grant_item", { payload: { materials: { [grantGachaSelect.value]: n } } });
+        grantStatus.textContent = error ? `發放失敗：${error.message}` : "已發放，所有玩家登入後領取。";
+      } catch (e) { grantStatus.textContent = `發放失敗：${e?.message ?? e}`; }
+    })));
+    grants.append(grantStatus);
+  }
+}
+new MutationObserver(() => injectGmExtras(document.getElementById("ro-gm-overlay"))).observe(document.body, { childList: true });
