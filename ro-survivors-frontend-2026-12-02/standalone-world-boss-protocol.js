@@ -81,7 +81,7 @@ export function validWorldBossRankClaim(value) {
   if (!value || !WORLD_BOSS_KINDS.includes(value.kind) ||
       typeof value.id !== "string" || !ID.test(value.id) ||
       typeof value.run !== "string" || !RUN.test(value.run) ||
-      typeof value.eventId !== "string" || !/^T?\d{12}$/.test(value.eventId) ||
+      typeof value.eventId !== "string" || !/^(?:T?\d{12}|maya-\d{13})$/.test(value.eventId) ||
       typeof value.claimId !== "string" || !/^[a-f0-9]{24}$/.test(value.claimId)) return null;
   const { kind, id, run, eventId, claimId } = value;
   return { kind, id, run, eventId, claimId };
@@ -114,7 +114,7 @@ export function validWorldBossRequest(value) {
   if (typeof value.points !== "number" || !Number.isFinite(value.points) || value.points < 0 || value.points > 1e6) return null;
   if (!request.name) return null;
   if (value.eventId !== undefined) {
-    if (typeof value.eventId !== "string" || !/^T?\d{12}$/.test(value.eventId)) return null;
+    if (typeof value.eventId !== "string" || !/^(?:T?\d{12}|maya-\d{13})$/.test(value.eventId)) return null;
     request.eventId = value.eventId;
   }
   const burrows = value.burrows ?? 0;
