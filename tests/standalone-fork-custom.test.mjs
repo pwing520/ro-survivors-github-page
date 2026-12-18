@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validateSave, mergeCloudOnlyCharacters } from "../ro-survivors-frontend-2026-12-02/standalone-cloud-save.js";
 import { describeGear, describeStack, payloadRows } from "../ro-survivors-frontend-2026-12-02/standalone-trade.js";
-import { createWorldBoss } from "../server/world-boss.mjs";
+import { createWorldBoss } from "../server/world-boss.mjs";import { validWorldBossRequest } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 const save = (characters, account = {}) => ({ data: {
   "ro-survivors.account.v1": { dust: 0, zeny: 0, materials: {}, cards: {}, jewels: {}, inventory: [], ...account },
   "ro-survivors.characters.v1": characters } });
@@ -33,7 +33,7 @@ test("world boss: Maya respawns immediately, previous settles", () => {
   let at = Date.parse("2026-12-17T12:00:00+08:00");
   const boss = createWorldBoss({ now: () => at, respawnSeconds: 0, firstPool: 1000 });
   const first = boss.view("anon:a", at);
-  assert.equal(first.active, true);
+  assert.equal(first.active, true); assert.ok(validWorldBossRequest({ key: "anon:a", name: "A", job: "knight", run: { id: "r1", eventId: first.event.id, seq: 1, points: 10, burrows: 0 } }));
 at += 60_000;
     const report = boss.report({ key: "anon:a", name: "A", job: "knight", run: "r1", seq: 1, points: 1000 }, at);
   assert.equal(report.accepted, 1000);
