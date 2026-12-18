@@ -1,111 +1,14 @@
-// 雲端存檔：Supabase Auth（Email+密碼為主，magic link 備用）+ saves 表（每人一列，RLS 保護）
-// 密碼登入/註冊不寄信，避免免費版 email rate limit（每小時 2 封）；
-// 後台需關閉 Confirm email，註冊後即登入。舊魔法連結使用者登入後可按「設定密碼」。
-// 存檔格式沿用 save-transfer.js：{format:"ro-survivors-save", version:1, exportedAt, data}
-//
-// 防改（只吃雲端）：上傳前以雲端舊存檔為基準驗證本機增量。增量門檻 =
-// 基礎額度 + 每小時額度 × 距雲端上次更新的小時數（經驗/金錢三倍已計入，
-// 門檻刻意寬鬆，正常遊玩不會誤判）。異常暴增（改 localStorage）→ 不上傳，
-// 本機還原成雲端版本並 reload；被還原的本機存檔留一份在 quarantine key 供查。
-// 全服發放（grants）領取造成的增量向伺服器查 grant_claims 後豁免該額度；
-// 管理員 email 豁免全部驗證（GM 面板發放靠這個正常同步）。
-// 注意：這是前端驗證，擋得住改存檔數值；懂 JS 的人可繞過本模組直接寫
-// Supabase，要真正強制需在 saves 表加 DB trigger 驗證（之後可再做）。
-const ADMIN_EMAIL = "pwing5230@gmail.com";
-const quarantineKey = "ro-survivors.cloud.quarantine.v1";
+// 南門朋友專屬雲端存檔：接現有 Supabase saves，保留登入與自動同步。
+// 不做本機存檔數值比對：朋友修改後可直接上傳，不還原、不擋上傳。
+// 介面採上游雲端存檔面板樣式（左上已登入、右上存檔按鈕）。
 const restoredMessageKey = "ro-cloud-restored-message";
 
-// 增量門檻：[基礎額度, 每小時額度]；絕對上限另見 validateSave
-const GAIN_LIMITS = {
-  kafra: [20_000, 300_000],
-  // Dust 可由一次賣/分解大量裝備取得，基礎額度需涵蓋整批出售，避免正常賣裝被還原。
-  dust: [200_000, 500_000],
-  zeny: [100_000, 3_000_000],
-  materials: [999, 9_999],
-  cards: [99, 999],
-  jewels: [99, 999],
-  inventory: [500, 2000],
-  // 等級/職業等級不再防改（多裝置多角色：另一裝置新練角色上傳時不可被還原消失），故不設 level/jobLevel 門檻。
-};
-// 第一次上傳（雲端還沒有基準）時的絕對上限
-const FIRST_UPLOAD_CAPS = {
-  kafra: 5_000_000, dust: 1_000_000, zeny: 100_000_000,
-  materials: 99_999, cards: 999, jewels: 999, inventory: 10_000,
-};
-// 等級/職業等級/經驗不再設絕對上限防改（多裝置多角色，見上方 GAIN_LIMITS 註解）。
-
-const isValidAmount = value =>
-  value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
 const amountOf = value => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 const accountOf = save => save?.data?.["ro-survivors.account.v1"] ?? {};
 const charactersOf = save => {
   const list = save?.data?.[charactersKey];
   return Array.isArray(list) ? list : [];
 };
-// zeny 可能出現在 account / 角色 / 單局 run 存檔，全部收集來比
-function zenyPaths(save) {
-  const paths = new Map();
-  const account = accountOf(save);
-  if (account.zeny !== undefined) paths.set("account.zeny", account.zeny);
-  for (const character of charactersOf(save)) {
-    if (character?.zeny !== undefined) {
-      paths.set(`character:${character.id ?? character.name}.zeny`, character.zeny);
-    }
-  }
-  for (const [key, value] of Object.entries(save?.data ?? {})) {
-    if (/^ro-survivors\.run\.v1\./.test(key) && value?.zeny !== undefined) {
-      paths.set(`${key}.zeny`, value.zeny);
-    }
-  }
-  return paths;
-}
-
-// 回傳異常原因陣列（空陣列 = 通過）。cloud 為 null 表示第一次上傳，只驗絕對上限。
-// allowance = 全服發放豁免額度 {kafra, dust, materials:{}, cards:{}, jewels:{}, gear}
-function validateSave(local, cloud, elapsedHours, allowance = {}) {
-  const reasons = [];
-  const hours = Math.max(0, elapsedHours || 0);
-  const gainLimit = (kind, extra = 0) =>
-    GAIN_LIMITS[kind][0] + GAIN_LIMITS[kind][1] * hours + extra;
-  const checkGain = (label, kind, localValue, cloudValue, extra = 0) => {
-    if (!isValidAmount(localValue)) { reasons.push(`${label} 數值無效（${localValue}）`); return; }
-    const gain = amountOf(localValue) - amountOf(cloudValue);
-    if (cloud && gain > gainLimit(kind, extra)) {
-      reasons.push(`${label} 暴增 ${gain}（雲端 ${amountOf(cloudValue)} → 本機 ${amountOf(localValue)}）`);
-    }
-    if (!cloud && amountOf(localValue) > FIRST_UPLOAD_CAPS[kind] + extra) {
-      reasons.push(`${label} 超過首次上傳上限（${amountOf(localValue)}）`);
-    }
-  };
-
-  const account = accountOf(local);
-  const cloudAccount = cloud ? accountOf(cloud) : {};
-  // Kafra 金錢不查暴增（賣裝備一次入帳可達十幾萬，賺錢快、誤判還原損失大）；
-  // 只保留負數/NaN 等無效數值檢查。其他素材/裝備/卡片照常嚴查。
-  if (!isValidAmount(account.kafra)) reasons.push(`Kafra 數值無效（${account.kafra}）`);
-  checkGain("Dust", "dust", account.dust, cloudAccount.dust, allowance.dust ?? 0);
-  for (const field of ["materials", "cards", "jewels"]) {
-    const localMap = account[field] && typeof account[field] === "object" ? account[field] : {};
-    const cloudMap = cloudAccount[field] && typeof cloudAccount[field] === "object" ? cloudAccount[field] : {};
-    for (const [id, qty] of Object.entries(localMap)) {
-      checkGain(`${field} ${id}`, field, qty, cloudMap[id], allowance[field]?.[id] ?? 0);
-    }
-  }
-  const inventoryCount = Array.isArray(account.inventory) ? account.inventory.length : 0;
-  const cloudInventoryCount = Array.isArray(cloudAccount.inventory) ? cloudAccount.inventory.length : 0;
-  checkGain("裝備數量", "inventory", inventoryCount, cloudInventoryCount, allowance.gear ?? 0);
-
-  // 等級/職業等級/經驗（level/jobLevel/exp/jobExp）不再防改：多裝置多角色時，
-  // 另一裝置新練的角色（雲端尚無此角色）或等級暴增都不可觸發還原消失；
-  // 新增角色本身也不計入任何總和驗證。角色 zeny 沿用下方既有門檻。
-  const cloudZeny = cloud ? zenyPaths(cloud) : new Map();
-  for (const [path, value] of zenyPaths(local)) {
-    // 交易領到的 zeny 進 account.zeny，給予豁免額度（allowance.zeny）
-    checkGain(path, "zeny", value, cloudZeny.get(path),
-      path === "account.zeny" ? (allowance.zeny ?? 0) : 0);
-  }
-  return reasons;
-}
 const charactersKey = "ro-survivors.characters.v1";
 const progressKeys = new Set([
   charactersKey,
@@ -273,6 +176,74 @@ async function init() {
   setPasswordButton.type = "button";
   setPasswordButton.textContent = "設定密碼";
   actions.append(loginButton, uploadButton, downloadButton, setPasswordButton, logoutButton, status);
+  // 上游雲端存檔面板樣式：左上已登入、右上存檔按鈕，面板接現有 Supabase saves。
+  const cloudIdentity = document.createElement("div");
+  cloudIdentity.id = "standalone-cloud-identity";
+  cloudIdentity.style.cssText = "position:fixed;left:10px;top:10px;z-index:9998;background:rgba(20,24,40,.88);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:6px 10px;font-size:13px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  cloudIdentity.textContent = "未登入";
+  loginButton.id = "standalone-cloud-open";
+  loginButton.style.cssText = "position:fixed;right:10px;top:54px;z-index:9998";
+  const cloudPanel = document.createElement("div");
+  cloudPanel.id = "standalone-cloud-panel";
+  cloudPanel.hidden = true;
+  cloudPanel.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:12px;box-sizing:border-box";
+  cloudPanel.innerHTML = `<div class="ro-window" role="dialog" aria-modal="true" aria-label="雲端存檔" style="width:min(560px,96vw);max-height:92vh;overflow:auto;padding:16px;box-sizing:border-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">雲端存檔</h2><button type="button" class="ro-btn small" data-cloud-close>關閉</button></div>
+    <section data-cloud-section="settings"><h3>設定</h3><p data-cloud-email></p><span data-cloud-password-slot></span></section>
+    <section data-cloud-section="player-id"><h3>設定玩家ID</h3><input data-cloud-player-id maxlength="32" placeholder="玩家ID" style="max-width:220px"> <button type="button" class="ro-btn small" data-cloud-player-save>儲存玩家ID</button></section>
+    <section data-cloud-section="friends"><h3>好友</h3><div data-cloud-friends>載入中…</div></section>
+    <section data-cloud-section="history"><h3>雲端歷史備份</h3><div data-cloud-history>載入中…</div></section>
+    <section data-cloud-section="backup-time"><h3>雲端備份時間</h3><div data-cloud-backup-time>—</div></section>
+    <section data-cloud-section="auto-sync"><h3>自動同步狀態</h3><div data-cloud-sync>自動同步已啟用（登入後每 60 秒檢查，離開頁面時也會同步）</div><span data-cloud-status-slot></span></section>
+    <div data-cloud-footer style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div></div>`;
+  cloudPanel.style.display = "none";
+  const cloudRefreshButton = document.createElement("button");
+  cloudRefreshButton.type = "button"; cloudRefreshButton.className = "ro-btn small"; cloudRefreshButton.textContent = "重新整理";
+  setPasswordButton.textContent = "更改密碼";
+  logoutButton.textContent = "登出";
+  downloadButton.textContent = "還原雲端備份";
+  uploadButton.textContent = "備份這台裝置";
+  cloudPanel.querySelector("[data-cloud-password-slot]").append(setPasswordButton);
+  cloudPanel.querySelector("[data-cloud-status-slot]").append(status);
+  cloudPanel.querySelector("[data-cloud-footer]").append(logoutButton, cloudRefreshButton, downloadButton, uploadButton);
+  document.body.append(cloudIdentity, loginButton, cloudPanel);
+  function closeCloudPanel() { cloudPanel.hidden = true; cloudPanel.style.display = "none"; }
+  async function refreshCloudPanel() {
+    const emailEl = cloudPanel.querySelector("[data-cloud-email]");
+    const playerInput = cloudPanel.querySelector("[data-cloud-player-id]");
+    const friendsEl = cloudPanel.querySelector("[data-cloud-friends]");
+    const historyEl = cloudPanel.querySelector("[data-cloud-history]");
+    const backupTimeEl = cloudPanel.querySelector("[data-cloud-backup-time]");
+    emailEl.textContent = user ? (user.email || "") : "尚未登入";
+    playerInput.value = (user && user.user_metadata && user.user_metadata.player_id) || "";
+    if (!user) { friendsEl.textContent = "登入後顯示好友"; historyEl.textContent = "登入後顯示雲端備份"; backupTimeEl.textContent = "—"; return; }
+    try {
+      const cloud = await fetchCloud();
+      if (cloud && cloud.updated_at) {
+        const when = new Date(cloud.updated_at).toLocaleString();
+        let chars = 0; try { const parsed = JSON.parse((cloud.data || {})["ro-survivors.characters.v1"] || "[]"); chars = Array.isArray(parsed) ? parsed.length : Object.keys(parsed || {}).length; } catch {}
+        backupTimeEl.textContent = when;
+        historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個";
+      } else { backupTimeEl.textContent = "尚無雲端備份"; historyEl.textContent = "尚無雲端備份"; }
+    } catch (error) { historyEl.textContent = "雲端備份讀取失敗：" + (error.message || error); }
+    try {
+      const { data, error } = await client.from("leaderboard").select("name,job,level,power").order("power", { ascending: false }).limit(20);
+      if (error) throw error;
+      friendsEl.textContent = data && data.length ? data.map(row => row.name + "（" + (row.job || "") + " Lv." + (row.level ?? "?") + "）").join("、") : "尚無好友資料";
+    } catch { friendsEl.textContent = "尚無好友資料"; }
+  }
+  function openCloudPanel() { cloudPanel.hidden = false; cloudPanel.style.display = "flex"; refreshCloudPanel(); }
+  cloudPanel.querySelector("[data-cloud-close]").onclick = closeCloudPanel;
+  cloudPanel.addEventListener("click", event => { if (event.target === cloudPanel) closeCloudPanel(); });
+  cloudRefreshButton.onclick = async () => { setStatus("重新整理中…"); await refreshCloudPanel(); setStatus(user ? "已登入：" + (user.email || "") : "尚未登入"); };
+  cloudPanel.querySelector("[data-cloud-player-save]").onclick = async () => {
+    if (!user) return;
+    const playerId = cloudPanel.querySelector("[data-cloud-player-id]").value.trim();
+    const { data, error } = await client.auth.updateUser({ data: { player_id: playerId } });
+    if (error) { alert("玩家ID儲存失敗：" + error.message); return; }
+    user = data.user || user; render(); alert("玩家ID已儲存");
+  };
+
 
   let user = null;
   let busy = false;
@@ -281,7 +252,7 @@ async function init() {
   let reconciledUserId = null;
   const setStatus = text => { status.textContent = text; };
   const render = () => {
-    loginButton.hidden = !!user;
+    loginButton.hidden = false; loginButton.textContent = user ? "存檔" : "登入"; cloudIdentity.textContent = user ? "已登入：" + (user.email || "") : "未登入";
     uploadButton.hidden = downloadButton.hidden = logoutButton.hidden = setPasswordButton.hidden = !user;
     if (user) setStatus(`雲端：${user.email ?? ""}`);
     else setStatus("");
@@ -293,62 +264,9 @@ async function init() {
     if (error) throw error;
     return data;
   }
-
-  // 全服發放 + 交易領取豁免額度：查雲端上次更新之後領過的 grants 與
   // trades（完成後領對方物品、拒絕/取消/過期領回託管），合計 payload。
   // 領取記錄在伺服器（grant_claims / trades.claimed_at），玩家改不了；
   // 查不到就當 0（門檻本身寬鬆）。
-  async function grantAllowance(sinceIso) {
-    const allowance = { kafra: 0, dust: 0, zeny: 0, materials: {}, cards: {}, jewels: {}, gear: 0 };
-    const addPayload = payload => {
-      allowance.kafra += amountOf(payload?.kafra);
-      allowance.dust += amountOf(payload?.dust);
-      allowance.zeny += amountOf(payload?.zeny);
-      for (const field of ["materials", "cards", "jewels"]) {
-        for (const [id, qty] of Object.entries(payload?.[field] ?? {})) {
-          allowance[field][id] = (allowance[field][id] ?? 0) + amountOf(qty);
-        }
-      }
-      if (Array.isArray(payload?.gear)) {
-        for (const entry of payload.gear) allowance.gear += Math.min(99, amountOf(entry?.qty));
-      }
-      if (Array.isArray(payload?.gearEntries)) {
-        allowance.gear += Math.min(50, payload.gearEntries.length);
-      }
-    };
-    try {
-      const since = sinceIso
-        ? new Date(new Date(sinceIso).getTime() - 2 * 60_000).toISOString()
-        : "1970-01-01T00:00:00Z";
-      const { data: claims, error } = await client.from("grant_claims")
-        .select("grant_id").eq("user_id", user.id).gt("claimed_at", since);
-      if (!error && claims?.length) {
-        const { data: grants } = await client.from("grants")
-          .select("payload").in("id", claims.map(claim => claim.grant_id));
-        for (const { payload } of grants ?? []) addPayload(payload);
-      }
-      const { data: trades } = await client.from("trades")
-        .select("from_user, to_user, status, offer, counter, offer_claimed_at, counter_claimed_at")
-        .or(`from_user.eq.${user.id},to_user.eq.${user.id}`)
-        .or(`offer_claimed_at.gt.${since},counter_claimed_at.gt.${since}`)
-        .limit(100);
-      const { data: dailyClaims } = await client.from("daily_claims")
-        .select("reward").eq("user_id", user.id).gt("claimed_at", since).limit(31);
-      for (const claim of dailyClaims ?? []) addPayload(claim.reward);
-      for (const trade of trades ?? []) {
-        if (trade.offer_claimed_at && trade.offer_claimed_at > since &&
-            (trade.to_user === user.id ||
-             (trade.from_user === user.id && trade.status !== "completed"))) {
-          addPayload(trade.offer);
-        }
-        if (trade.from_user === user.id && trade.counter_claimed_at &&
-            trade.counter_claimed_at > since) {
-          addPayload(trade.counter);
-        }
-      }
-      return allowance;
-    } catch { return allowance; }
-  }
 
   // knownCloud: reconcile 已抓好的雲端列（null = 雲端還沒有存檔）；undefined = 自己抓
   async function upload(manual, knownCloud) {
@@ -361,43 +279,18 @@ async function init() {
       const save = makeSave(entries);
       const hash = hashSave(save);
       if (!manual && readMeta().hash === hash) { lastRawHash = rawHash; return true; }
-      const isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL;
-    let saveToUpload = save;
+      let saveToUpload = save;
     let preservedCharacters = 0;
-      if (!isAdmin) {
-        const cloud = knownCloud === undefined ? await fetchCloud() : knownCloud;
-        // GM 清存檔標記：玩家在線時被清存檔，下一次自動/手動上傳就還原成空存檔，
-        // 不讓本機舊存檔把清除覆蓋回去（meta 已對上這次清除就放行新進度）。
-        if (cloud && accountOf(cloud.data).gmClearedAt &&
-            normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
-          applySave(cloud.data);
-          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
-          sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
-          location.reload();
-          return false;
-        }
-        const elapsedHours = cloud
-          ? (Date.now() - new Date(cloud.updated_at).getTime()) / 3_600_000 + 5 / 60
-          : 0;
-        const allowance = await grantAllowance(cloud?.updated_at);
-        const reasons = validateSave(save, cloud?.data ?? null, elapsedHours, allowance);
-        if (reasons.length) {
-          console.warn("Cloud save rejected, restoring cloud version:", reasons);
-          if (!cloud) {
-            setStatus("存檔數值異常，未上傳雲端");
-            if (manual) alert(`存檔數值異常，未上傳雲端：\n${reasons.join("\n")}`);
-            return false;
-          }
-          // 只吃雲端：異常本機存檔留底後還原成雲端版本
-          try { localStorage.setItem(quarantineKey, JSON.stringify(save)); } catch {}
-          applySave(cloud.data);
-          writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
-          sessionStorage.setItem(restoredMessageKey,
-            `偵測到本機存檔數值異常，已還原成雲端存檔：\n${reasons.join("\n")}`);
-          location.reload();
-          return false;
-        }
-            // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
+    {
+      const cloud = knownCloud === undefined ? await fetchCloud().catch(() => null) : knownCloud;
+      if (cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+        applySave(cloud.data);
+        writeMeta({ hash: await hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
+        sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
+        location.reload();
+        return false;
+      }
+      // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
       // 上傳前合併保留，避免舊裝置整包覆蓋讓新角色消失（驗證已先以本機存檔通過）。
       if (cloud && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
         const merged = mergeCloudOnlyCharacters(save, cloud);
@@ -530,10 +423,9 @@ async function init() {
       return true;
     }
     // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
-      // 選本機也要通過防改驗證，異常一律還原雲端（只吃雲端）
       const useCloud = confirm(
         `雲端存檔（${new Date(cloud.updated_at).toLocaleString()}）與本機存檔不同。\n` +
-        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（另一裝置獨有角色會保留；數值異常會被還原成雲端）。");
+        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（另一裝置獨有角色會保留）。");
       if (useCloud) {
         if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
@@ -671,7 +563,7 @@ async function init() {
     authPanel.onclick = event => { if (event.target === authPanel) closeAuthPanel(); };
     passwordInput.onkeydown = event => { if (event.key === "Enter") signInButton.onclick(); };
   }
-  loginButton.onclick = openAuthPanel;
+  loginButton.onclick = () => user ? openCloudPanel() : openAuthPanel();
   // 舊魔法連結使用者設定密碼，之後改用 Email+密碼登入，不再需要寄信
   setPasswordButton.onclick = async () => {
     const password = prompt("設定雲端登入密碼（至少 6 碼），之後用 Email+密碼登入：");
@@ -685,7 +577,7 @@ async function init() {
   };
   uploadButton.onclick = () => upload(true);
   downloadButton.onclick = download;
-  logoutButton.onclick = async () => { await client.auth.signOut(); };
+  logoutButton.onclick = async () => { closeCloudPanel(); await client.auth.signOut(); };
 
   client.auth.onAuthStateChange((event, session) => {
     const nextUser = session?.user ?? null;
@@ -713,4 +605,4 @@ async function init() {
 
 init().catch(error => console.error("Cloud save init", error));
 
-export { validateSave, hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
+export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
