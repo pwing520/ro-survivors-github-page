@@ -579,7 +579,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,worldBossIdentit
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const env=process.env,worldBoss=env.WORLD_BOSS==="off"?null:createWorldBoss({
-    times:env.WORLD_BOSS_TIMES==="always"?"always":env.WORLD_BOSS_TIMES?env.WORLD_BOSS_TIMES.split(",").map(time=>time.trim()).filter(time=>/^\d{2}:\d{2}$/.test(time)):undefined,
+    times:env.WORLD_BOSS_TIMES==="always"?"always":env.WORLD_BOSS_TIMES?env.WORLD_BOSS_TIMES.split(",").map(time=>time.trim()).filter(time=>/^\d{2}:\d{2}$/.test(time)):"always",
     minutes:env.WORLD_BOSS_MINUTES?Number(env.WORLD_BOSS_MINUTES):undefined,
   // Maya respawns immediately by default in always mode (farm card/pet egg
   // back to back); WORLD_BOSS_RESPAWN_SECONDS=off restores the hourly wait,
