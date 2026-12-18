@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>管理員存檔匯入</title></head><body style="font-family:sans-serif;max-width:760px;margin:24px auto;padding:0 16px">
+<h1>管理員存檔匯入</h1><p id="status">檢查登入中…</p>
+<label>目標 user_id <input id="target" size="40" value="e91ec509-971e-46de-8efb-804f585901f0"></label>
+<p>目標：sskk950037@gmail.com（寫入 public.saves；請先在 Supabase 備份目前存檔）</p>
+<p><input type="file" id="file" accept="application/json,.json"></p>
+<pre id="summary" style="white-space:pre-wrap;background:#f4f4f4;padding:12px"></pre>
+<button id="import" disabled>匯入到雲端 saves</button>
+<pre id="result" style="white-space:pre-wrap;background:#eef7ee;padding:12px"></pre>
+<script type="module">
+import { getSupabaseClient } from "./standalone-supabase.js";
+const statusEl = document.getElementById("status");
+const summaryEl = document.getElementById("summary");
+const resultEl = document.getElementById("result");
+const importBtn = document.getElementById("import");
+let client = null, fileData = null, fileSummary = null, fileHash = null;
+function stable(value) { if (Array.isArray(value)) return "[" + value.map(stable).join(",") + "]"; if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + stable(value[k])).join(",") + "}"; return JSON.stringify(value); }
+async function hashData(data) { const bytes = new TextEncoder().encode(stable(data)); const digest = await crypto.subtle.digest("SHA-256", bytes); return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+function summarize(data) {
+  const out = { keys: Object.keys(data || {}).length, characters: 0, characterNames: [], inventory: 0, cards: 0, dust: 0, kafra: 0 };
+  const parse = v => { try { return typeof v === "string" ? JSON.parse(v) : v; } catch { return null; } };
+  const chars = parse((data || {})["ro-survivors.characters.v1"]);
+  const list = Array.isArray(chars) ? chars : chars && typeof chars === "object" ? Object.values(chars) : [];
+  out.characters = list.length; out.characterNames = list.map(c => c && (c.name || c.id || "")).filter(Boolean);
+  const walk = (value, key) => {
+    const k = String(key || "").toLowerCase();
+    const size = Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : typeof value === "number" ? value : 0;
+    if (k.includes("inventory")) out.inventory += size;
+    if (k.includes("card")) out.cards += size;
+    if (k.includes("dust")) out.dust += size;
+    if (k.includes("kafra")) out.kafra += size;
+    if (Array.isArray(value)) value.forEach(v => walk(v, ""));
+    else if (value && typeof value === "object") Object.entries(value).forEach(([kk, vv]) => walk(vv, kk));
+  };
+  Object.values(data || {}).forEach(v => walk(parse(v), ""));
+  return out;
+}
+client = await getSupabaseClient();
+const { data: sessionData } = await client.auth.getSession();
+const email = sessionData && sessionData.session && sessionData.session.user && sessionData.session.user.email;
+statusEl.textContent = email === "pwing5230@gmail.com" ? "已登入管理員：" + email : "需要管理員登入（目前：" + (email || "未登入") + "），請先回遊戲登入";
+document.getElementById("file").addEventListener("change", async event => {
+  const file = event.target.files[0]; if (!file) return;
+  const json = JSON.parse(await file.text());
+  fileData = json.data;
+  if (!fileData || typeof fileData !== "object") { summaryEl.textContent = "檔案缺少 data"; return; }
+  fileSummary = summarize(fileData); fileHash = await hashData(fileData);
+  summaryEl.textContent = "檔案 " + file.name + "（" + file.size + " bytes）\n" + JSON.stringify(fileSummary, null, 2) + "\nsha256 " + fileHash;
+  importBtn.disabled = email !== "pwing5230@gmail.com";
+});
+importBtn.addEventListener("click", async () => {
+  const target = document.getElementById("target").value.trim();
+  if (!confirm("確定把檔案 data 寫入 " + target + " 的雲端 saves？角色 " + fileSummary.characters + " 個")) return;
+  importBtn.disabled = true; resultEl.textContent = "匯入中…";
+  const before = await client.from("saves").select("user_id,updated_at,data").eq("user_id", target).single();
+  if (before.error) { resultEl.textContent = "讀取目前存檔失敗：" + before.error.message; importBtn.disabled = false; return; }
+  const updated = await client.from("saves").update({ data: fileData, updated_at: new Date().toISOString() }).eq("user_id", target).select("user_id,updated_at,data").single();
+  if (updated.error) { resultEl.textContent = "寫入失敗：" + updated.error.message; importBtn.disabled = false; return; }
+  const dbSummary = summarize(updated.data.data); const dbHash = await hashData(updated.data.data);
+  resultEl.textContent = (dbHash === fileHash ? "MATCH" : "MISMATCH") + "\nbefore updated_at " + before.data.updated_at + " characters " + summarize(before.data.data).characters + "\nafter updated_at " + updated.data.updated_at + "\nfile " + JSON.stringify(fileSummary) + "\ndb " + JSON.stringify(dbSummary) + "\nfile sha256 " + fileHash + "\ndb sha256 " + dbHash;
+});
+</script></body></html>
