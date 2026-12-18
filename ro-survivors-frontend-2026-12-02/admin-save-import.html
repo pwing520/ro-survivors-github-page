@@ -49,7 +49,7 @@ document.getElementById("file").addEventListener("change", async event => {
 });
 importBtn.addEventListener("click", async () => {
   const target = document.getElementById("target").value.trim();
-  if (!confirm("確定把檔案 data 寫入 " + target + " 的雲端 saves？角色 " + fileSummary.characters + " 個")) return;
+
   importBtn.disabled = true; resultEl.textContent = "匯入中…";
   const before = await client.from("saves").select("user_id,updated_at,data").eq("user_id", target).single();
   if (before.error) { resultEl.textContent = "讀取目前存檔失敗：" + before.error.message; importBtn.disabled = false; return; }
