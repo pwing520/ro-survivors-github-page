@@ -162,7 +162,7 @@ async function init() {
       if (password !== GM_PASSWORD) { if (password !== null) alert("密碼錯誤"); return; }
       sessionStorage.setItem("ro-gm-unlocked", "1");
     }
-    } openPanel(gearIds);
+    openPanel(gearIds);
   };
 }
 
