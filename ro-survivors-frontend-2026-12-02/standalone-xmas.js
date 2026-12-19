@@ -390,7 +390,7 @@ export const XMAS_BALL_BOSSES = Object.freeze({
 // The wish stocking (the Lantern Festival's incense): crafted from fragments at Santa's, hung before a
 // solo run, it makes Garm show up every time instead of in 20% of runs. One per run. A party needs
 // none: like Evil Snake Lord, Garm always shows up and nobody's stocking is used.
-export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ 3: 20, 4: 10, 5: 5 }), chance: 1 });
+import { XMAS_GACHA_CONFIG as __gmXmasCfg } from "./standalone-xmas-gacha-config.js";export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ ...__gmXmasCfg.stockCosts }), chance: __gmXmasCfg.stockChance });
 
 // Garm Baby pet. The original client has no such pet, so it is keyed by the monster that drops its
 // egg (only Garm, the stage's rare MVP, at the usual 1% boss rate times the loot multiplier) and drawn
@@ -416,7 +416,7 @@ export const XMAS_GARM_PET = Object.freeze({
 });
 
 // Christmas headgear from the client (scripts/build_xmas_cosmetics.py), as appearance-only cosmetics.
-export const XMAS_COSMETICS = Object.freeze([
+export const XMAS_COSMETICS = Object.freeze([3, 4, 5].flatMap((ball) => (__gmXmasCfg.cosmetics[ball] || []).map((e) => Object.freeze({ id: e.id, slot: e.slot, ball }))));const __XMAS_COSMETICS_UPSTREAM = Object.freeze([
   ...[2236, 5381, 5382, 5384, 5738, 5742, 18671, 19413, 19955, 19686, 19976, 20222, 31132, 400232].map(id => ({ id, slot: "head_top", ball: 3 })),
   { id: 5811, slot: "head_low", ball: 3 },
   ...[31908, 400558, 400585, 19685, 20269].map(id => ({ id, slot: "head_top", ball: 4 })),
