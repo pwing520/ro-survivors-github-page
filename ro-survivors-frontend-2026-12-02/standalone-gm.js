@@ -861,7 +861,7 @@ async function injectXmasGachaGm(panel) {
   wrap.append(btnRow);
   const anchor = [...panel.children].find((c) => c.querySelector && c.querySelector("b") && c.querySelector("b").textContent.includes("扭蛋"));
   panel.append(wrap);
-  else panel.append(wrap);
+  /* panel.append above */
   try {
     const { config } = await xmasFetchCloudConfig();
     if (config) { current = config; source = "雲端設定（全服同步）"; fillForm(current); }
