@@ -87,8 +87,8 @@ function patchMainBundle(text) {
   // Festival gacha Boss-card rates.
   text = replaceOnce(
     text,
-    /const localFestivalCardRates=\[\.01,\.02,\.02\]/g,
-    "const localFestivalCardRates=[.05,.08,.10]",
+    /const localFestivalCardRates=Object\.assign\(\[\.01,\.02,\.02\],XMAS_BALL_CARD_RATES\)/g,
+    "const localFestivalCardRates=Object.assign([.05,.08,.10],XMAS_BALL_CARD_RATES)",
     "festival gacha card rates");
   // Festival balls random 1-3: seasonBall is the single ball-drop entry
   // point (sR maps each festival boss to ball 0/1/2; the rice-cake/
