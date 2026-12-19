@@ -220,7 +220,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       apply(job,due);
       changed=true;
     }
-    if (respawnSeconds != null && ctl.rules.enabled && event?.result && at >= event.endedAt + respawnSeconds * 1000) openHunt({id:"respawn:" + event.endedAt + ":" + at, startsAt: at, endsAt: at + ctl.rules.duration * 60000, ruleId: event.ruleId}); const {current}=windowAt(at);
+    if (respawnSeconds != null && ctl.rules.enabled && event?.result && at >= event.endedAt + respawnSeconds * 1000) openHunt({id:"maya-" + at, startsAt: at, endsAt: at + ctl.rules.duration * 60000, ruleId: event.ruleId}); const {current}=windowAt(at);
     if(current && !active() && current.startsAt>=(ctl.since??0) &&
        (!event || current.startsAt>event.startsAt && current.startsAt>=(event.endedAt??event.startsAt))){
       openHunt(current);
@@ -289,7 +289,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   function view(key = null, at = now()) {
     tick(at);
     const scheduleChanges=[],next=forecast(at,scheduleChanges);
-    const prevRows = previous && previous !== event ? ranking(previous) : []; const prevOwn = key && previous ? previous.players.get(resolve(key)) : null; const previousView = previous && previous !== event ? {id: previous.id, result: previous.result, endedAt: previous.endedAt, players: prevRows.length, top: prevRows.slice(0, 10).map(({name, job, points}) => ({name, job, points: worldBossWholePoints(points)})), me: prevOwn ? {points: worldBossWholePoints(prevOwn.points), rank: prevRows.findIndex(r => r === prevOwn) + 1 || null, claimed: !!prevOwn.claimed} : null} : null; const base = { now: at, previous: previousView, scheduleChanges, ...(ctl.rules.enabled?{timetable:timetable(ctl.rules)}:{disabled:true}),
+    const prevRows = respawnSeconds != null && previous && previous !== event ? ranking(previous) : []; const prevOwn = key && previous ? previous.players.get(resolve(key)) : null; const previousView = respawnSeconds != null && previous && previous !== event ? {event: {id: previous.id, result: previous.result, endedAt: previous.endedAt}, id: previous.id, result: previous.result, endedAt: previous.endedAt, players: prevRows.length, top: prevRows.slice(0, 10).map(({name, job, points}) => ({name, job, points: worldBossWholePoints(points)})), me: prevOwn ? {pooled: worldBossWholePoints(prevOwn.points), points: worldBossWholePoints(prevOwn.points), rank: prevRows.findIndex(r => r === prevOwn) + 1 || null, claimed: !!prevOwn.claimed} : null} : null; const base = { now: at, previous: previousView, scheduleChanges, ...(ctl.rules.enabled?{timetable:timetable(ctl.rules)}:{disabled:true}),
       active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
     if (!event) return { ...base, event: null, me: null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
@@ -377,7 +377,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // settlement can recover its receipt. Public views never include it.
   function claimRankReward({ key, run, eventId, claimId }, at = now()) {
     tick(at);
-    const target = event?.id === eventId ? event : previous?.id === eventId ? previous : null; if (target?.result !== "defeated" || !target.rankWinners)
+    const target = event?.id === eventId ? event : respawnSeconds != null && previous?.id === eventId ? previous : null; if (target?.result !== "defeated" || !target.rankWinners)
       return { status: "ineligible" };
     const owner = resolve(key);
     const winners = target.rankWinners.filter(winner => resolve(winner.key) === owner);
