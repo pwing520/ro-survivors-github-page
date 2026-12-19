@@ -78,17 +78,29 @@ export function createStandaloneTowerStore(adapters) {
       session: old.session ? copy(old.session) : null,
     };
   };
+  // Fork fix: a huge character save can exceed the localStorage quota, so a failed
+  // whole-character write falls back to a small tower-only object (localStorage,
+  // then IndexedDB) instead of making the tower unplayable. Player saves are never deleted.
+  const fallbackCache = new Map();
+  const fallbackStorage = adapters.fallbackStorage ?? (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
+  const fallbackIDB = adapters.fallbackIndexedDB ?? globalThis.indexedDB ?? null;
+  const fallbackKey = (id) => "ro-survivors-tower-fallback:v1:" + id;
+  const idbOpen = () => new Promise((resolve, reject) => { const req = fallbackIDB.open("ro-survivors-tower-fallback", 1); req.onupgradeneeded = () => req.result.createObjectStore("progress"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+  const idbWrite = (payload) => { if (!fallbackIDB) return false; try { idbOpen().then((db) => { const tx = db.transaction("progress", "readwrite"); if (payload) tx.objectStore("progress").put(payload, payload.id); tx.oncomplete = () => db.close(); }).catch(() => {}); return true; } catch { return false; } };
+  const idbDelete = (id) => { if (!fallbackIDB) return; try { idbOpen().then((db) => { const tx = db.transaction("progress", "readwrite"); tx.objectStore("progress").delete(id); tx.oncomplete = () => db.close(); }).catch(() => {}); } catch {} };
+  if (fallbackIDB) { try { idbOpen().then((db) => { const req = db.transaction("progress").objectStore("progress").getAll(); req.onsuccess = () => { for (const item of req.result ?? []) if (item?.id && (!fallbackCache.has(item.id) || item.updatedAt > fallbackCache.get(item.id).updatedAt)) fallbackCache.set(item.id, item); db.close(); }; }).catch(() => {}); } catch {} }
+  const writeFallback = (state) => { const payload = { v: 1, id: state.character.id, updatedAt: state.metadata.updatedAt, endless: copy(state.progress), standaloneTower: copy(state.metadata) }; let ok = false; try { if (fallbackStorage) { fallbackStorage.setItem(fallbackKey(payload.id), JSON.stringify(payload)); ok = true; } } catch {} if (idbWrite(payload)) ok = true; if (ok) fallbackCache.set(payload.id, payload); return ok; };
+  const readFallback = (id) => { let best = fallbackCache.get(id) ?? null; try { const raw = fallbackStorage?.getItem(fallbackKey(id)); if (raw) { const item = JSON.parse(raw); if (item?.id === id && (!best || item.updatedAt > best.updatedAt)) best = item; } } catch {} if (best) fallbackCache.set(id, best); return best; };
+  const clearFallback = (id) => { fallbackCache.delete(id); try { fallbackStorage?.removeItem(fallbackKey(id)); } catch {} idbDelete(id); };
   const read = (id) => {
     if (sync(isStandalone) !== true) fail("standalone");
     if (typeof id !== "string" || !id) fail("character");
     const character = sync(getCharacter, id);
     if (!record(character) || character.id !== id) fail("character");
-    return { character, progress: progressOf(character), metadata: metadataOf(character) };
+    const metadata = metadataOf(character); const fb = readFallback(id); if (fb && fb.updatedAt > (metadata.updatedAt ?? 0)) { const merged = { ...character, endless: fb.endless, standaloneTower: fb.standaloneTower }; return { character, progress: progressOf(merged), metadata: metadataOf(merged) }; } return { character, progress: progressOf(character), metadata };
   };
   const commit = (state) => {
-    sync(saveCharacter, {
-      ...state.character, endless: state.progress, standaloneTower: state.metadata,
-    });
+    state.metadata = { ...state.metadata, updatedAt: timestamp() }; try { sync(saveCharacter, { ...state.character, endless: state.progress, standaloneTower: state.metadata }); clearFallback(state.character.id); } catch (error) { if (!writeFallback(state)) throw error; }
   };
   const sessionOf = (state, run, statuses = ["active"]) => {
     const session = state.metadata.session;

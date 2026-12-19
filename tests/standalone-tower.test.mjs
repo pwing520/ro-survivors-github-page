@@ -295,3 +295,19 @@ test("each operation rereads the current progress instead of overwriting newer u
   assert.deepEqual(f.read().endless.ups, { damage: 3 });
   assert.equal(current.endless.earned, 100, "previously returned data stays immutable");
 });
+
+test("tower progress falls back to a small object when the character save exceeds quota", () => {
+  const backing = new Map();
+  const fallbackStorage = { getItem: (k) => backing.get(k) ?? null, setItem: (k, v) => backing.set(k, v), removeItem: (k) => backing.delete(k) };
+  const quota = () => { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; };
+  const first = fixture({ saveCharacter: quota, fallbackStorage, fallbackIndexedDB: null });
+  const started = first.store.start("hero");
+  assert.ok(started.run);
+  assert.equal(backing.size, 1);
+  const saved = JSON.parse([...backing.values()][0]);
+  assert.ok(JSON.stringify(saved).length < 2000);
+  const second = fixture({ saveCharacter: quota, fallbackStorage, fallbackIndexedDB: null });
+  const described = second.store.start("hero");
+  assert.equal(described.run, "hero:tower:2");
+  
+});
