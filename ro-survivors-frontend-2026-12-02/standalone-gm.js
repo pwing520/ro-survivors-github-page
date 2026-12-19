@@ -701,3 +701,176 @@ function injectGmExtras(overlay) {
   }
 }
 new MutationObserver(() => injectGmExtras(document.getElementById("gm-panel"))).observe(document.body, { childList: true });
+// ===== 🎄 薑餅城雪夜祭轉蛋（GM 自訂）=====
+// 活動道具可搜尋發放（自己/全服）；獎池與機率保存到雲端 grants 的設定列
+// （active=false，不會被全服發放領取），其他玩家開啟遊戲時同步到本機後
+// 自動重新載入一次套用。雲端讀不到時退回本機保存值，再退回上游預設。
+const XMAS_GM_ITEMS = [
+  [12355, "🎁 聖誕節禮物（薑餅城扭蛋球）"],
+  [22685, "🎁 冰暴騎士的禮物（扭蛋球）"],
+  [7036, "🎁 卡崙之牙（扭蛋球）"],
+  [7219, "🧦 許願襪"],
+  [6098, "❄️ 雪的結晶（聖誕節禮物碎片）"],
+  [12812, "❄️ 冰霜碎片（冰暴騎士碎片）"],
+  [6256, "❄️ 碎冰塊（卡崙之牙碎片）"],
+];
+const XMAS_BALL_LABEL = { 3: "🎁 聖誕節禮物", 4: "🎁 冰暴騎士的禮物", 5: "🎁 卡崙之牙" };
+async function xmasCfgModule() { return import("./standalone-xmas-gacha-config.js"); }
+async function xmasFetchCloudConfig() {
+  const mod = await xmasCfgModule();
+  const client = await gmSupabaseClient();
+  if (!client) return { mod, row: null, config: null };
+  const { data, error } = await client.from("grants").select("id,title,payload,active,created_at")
+    .eq("title", mod.XMAS_GACHA_CLOUD_TITLE).order("created_at", { ascending: false }).limit(1);
+  if (error) throw error;
+  const row = data && data[0] ? data[0] : null;
+  const config = row && row.payload && row.payload.xmasGachaConfig
+    ? mod.sanitizeXmasGachaConfig(row.payload.xmasGachaConfig) : null;
+  return { mod, client, row, config };
+}
+async function xmasSyncCloudConfig() {
+  try {
+    const { mod, config } = await xmasFetchCloudConfig();
+    if (!config) return;
+    const local = mod.loadXmasGachaConfig();
+    if (JSON.stringify(local) === JSON.stringify(config)) return;
+    mod.saveXmasGachaConfigLocal(config);
+    const guard = "ro-xmas-gacha-synced:" + JSON.stringify(config).length + ":" + (config.cardRates[3] + "-" + config.cardRates[4] + "-" + config.cardRates[5]);
+    if (sessionStorage.getItem(guard)) return;
+    sessionStorage.setItem(guard, "1");
+    location.reload();
+  } catch {}
+}
+function xmasEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+async function injectXmasGachaGm(panel) {
+  if (!panel || panel.querySelector("#gmXmasGacha")) return;
+  const mod = await xmasCfgModule();
+  let current = mod.loadXmasGachaConfig();
+  let source = "本機保存值（尚無雲端設定時為上游預設）";
+  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha";
+  wrap.append(xmasEl("h3", null, "🎄 薑餅城雪夜祭轉蛋（GM 自訂）"));
+  const status = xmasEl("div", "hint", "讀取雲端設定中…"); wrap.append(status);
+  // ① 活動道具發放（可搜尋）
+  wrap.append(xmasEl("h4", null, "① 活動道具發放"));
+  const search = xmasEl("input", "input"); search.type = "search"; search.placeholder = "搜尋道具名稱或編號（例：許願襪 / 7219）";
+  const itemSel = xmasEl("select", "select");
+  const qty = xmasEl("input", "input"); qty.type = "number"; qty.min = "1"; qty.max = "9999"; qty.value = "10";
+  const renderItems = () => {
+    const q = search.value.trim().toLowerCase(); itemSel.innerHTML = "";
+    for (const [id, name] of XMAS_GM_ITEMS) {
+      if (q && !(name.toLowerCase().includes(q) || String(id).includes(q))) continue;
+      const o = xmasEl("option", null, name + "（" + id + "）"); o.value = String(id); itemSel.append(o);
+    }
+    if (!itemSel.options.length) { const o = xmasEl("option", null, "（查無道具）"); o.value = ""; itemSel.append(o); }
+  };
+  search.addEventListener("input", renderItems); renderItems();
+  const selfBtn = xmasEl("button", "btn", "發給自己");
+  const allBtn = xmasEl("button", "btn", "全服發放");
+  selfBtn.onclick = () => {
+    const id = itemSel.value; const n = Math.max(1, Math.min(9999, Math.trunc(Number(qty.value) || 0)));
+    if (!id) return;
+    if (!confirm("發給自己 " + itemSel.selectedOptions[0].textContent + " ×" + n + "？套用後會重新載入。")) return;
+    try {
+      const acc = JSON.parse(localStorage.getItem(accountKey) || "{}");
+      acc.materials = acc.materials || {};
+      acc.materials[id] = (Number(acc.materials[id]) || 0) + n;
+      localStorage.setItem("ro-survivors.gm-backup.v1", JSON.stringify({ at: new Date().toISOString(), account: localStorage.getItem(accountKey), characters: localStorage.getItem(charactersKey) }));
+      localStorage.setItem(accountKey, JSON.stringify(acc));
+      alert("已發放，重新載入套用。"); location.reload();
+    } catch (e) { alert("發放失敗：" + e.message); }
+  };
+  allBtn.onclick = async () => {
+    const id = itemSel.value; const n = Math.max(1, Math.min(9999, Math.trunc(Number(qty.value) || 0)));
+    if (!id) return;
+    if (!confirm("全服發放 " + itemSel.selectedOptions[0].textContent + " ×" + n + "？所有玩家下次登入自動領取。")) return;
+    try {
+      const client = await gmSupabaseClient();
+      const { error } = await client.from("grants").insert({ title: "🎄 薑餅城雪夜祭", payload: { materials: { [id]: n } }, active: true });
+      if (error) throw error;
+      alert("全服發放成功。");
+    } catch (e) { alert("全服發放失敗：" + e.message); }
+  };
+  const row1 = xmasEl("div", "row"); row1.append(search);
+  const row2 = xmasEl("div", "row"); row2.append(itemSel, qty, selfBtn, allBtn);
+  wrap.append(row1, row2, xmasEl("div", "hint", "含扭蛋球、許願襪與三種碎片；發給自己會改本機存檔並重新載入，全服發放走既有 grants。"));
+  // ② 獎池與機率
+  wrap.append(xmasEl("h4", null, "② 轉蛋獎池與機率（保存後全服生效）"));
+  wrap.append(xmasEl("div", "hint", "造型每行一件：編號 部位（head_top 頭上 / head_mid 頭中 / head_low 頭下 / garb 披肩）。卡片編號以逗號或空白分隔，留空＝該球不出卡。機率填百分比。"));
+  const fields = {};
+  for (const ball of [3, 4, 5]) {
+    const det = xmasEl("details"); det.open = true;
+    det.append(xmasEl("summary", null, XMAS_BALL_LABEL[ball] + "（球 " + ball + "）"));
+    const cosTa = xmasEl("textarea", "input"); cosTa.rows = 6; cosTa.style.width = "100%"; cosTa.spellcheck = false;
+    const cardTa = xmasEl("textarea", "input"); cardTa.rows = 2; cardTa.style.width = "100%"; cardTa.spellcheck = false;
+    const rateIn = xmasEl("input", "input"); rateIn.type = "number"; rateIn.min = "0"; rateIn.max = "100"; rateIn.step = "0.1";
+    const costIn = xmasEl("input", "input"); costIn.type = "number"; costIn.min = "1"; costIn.max = "999"; costIn.step = "1";
+    const r1 = xmasEl("div", "row"); r1.append(xmasEl("span", "label", "造型獎池"), cosTa);
+    const r2 = xmasEl("div", "row"); r2.append(xmasEl("span", "label", "卡片獎池"), cardTa);
+    const r3 = xmasEl("div", "row"); r3.append(xmasEl("span", "label", "卡片機率 %"), rateIn, xmasEl("span", "label", "許願襪兌換碎片數"), costIn);
+    det.append(r1, r2, r3); wrap.append(det);
+    fields[ball] = { cosTa, cardTa, rateIn, costIn };
+  }
+  const stockIn = xmasEl("input", "input"); stockIn.type = "number"; stockIn.min = "0"; stockIn.max = "100"; stockIn.step = "1";
+  const stockRow = xmasEl("div", "row");
+  stockRow.append(xmasEl("span", "label", "許願襪保底卡崙機率 %（預設 100）"), stockIn);
+  wrap.append(stockRow);
+  const fillForm = (cfg) => {
+    for (const ball of [3, 4, 5]) {
+      fields[ball].cosTa.value = (cfg.cosmetics[ball] || []).map((e) => e.id + " " + e.slot).join("\n");
+      fields[ball].cardTa.value = (cfg.cards[ball] || []).join(", ");
+      fields[ball].rateIn.value = String(Math.round(cfg.cardRates[ball] * 1000) / 10);
+      fields[ball].costIn.value = String(cfg.stockCosts[ball]);
+    }
+    stockIn.value = String(Math.round(cfg.stockChance * 1000) / 10);
+  };
+  const readForm = () => {
+    const cfg = { v: 1, cosmetics: {}, cards: {}, cardRates: {}, stockCosts: {}, stockChance: Number(stockIn.value) / 100 };
+    for (const ball of [3, 4, 5]) {
+      cfg.cosmetics[ball] = fields[ball].cosTa.value.split(/\n+/).map((line) => {
+        const m = line.trim().match(/^(\d+)\s+(head_top|head_mid|head_low|garb)$/);
+        return m ? { id: Number(m[1]), slot: m[2] } : null;
+      }).filter(Boolean);
+      cfg.cards[ball] = fields[ball].cardTa.value.split(/[^0-9]+/).filter(Boolean).map(Number);
+      cfg.cardRates[ball] = Number(fields[ball].rateIn.value) / 100;
+      cfg.stockCosts[ball] = Number(fields[ball].costIn.value);
+    }
+    return mod.sanitizeXmasGachaConfig(cfg);
+  };
+  fillForm(current);
+  const saveBtn = xmasEl("button", "btn", "保存並套用（雲端）");
+  const resetBtn = xmasEl("button", "btn", "還原上游預設");
+  const saveConfig = async (cfg, label) => {
+    const clean = mod.sanitizeXmasGachaConfig(cfg);
+    let cloudOk = false;
+    try {
+      const { client, row } = await xmasFetchCloudConfig();
+      const payload = { materials: {}, xmasGachaConfig: clean };
+      const res = row
+        ? await client.from("grants").update({ payload, active: false }).eq("id", row.id)
+        : await client.from("grants").insert({ title: mod.XMAS_GACHA_CLOUD_TITLE, payload, active: false });
+      if (res.error) throw res.error;
+      cloudOk = true;
+    } catch (e) { status.textContent = "雲端保存失敗（" + e.message + "），僅保存本機。"; }
+    mod.saveXmasGachaConfigLocal(clean);
+    alert(label + (cloudOk ? "已保存到雲端，其他玩家開啟遊戲時自動同步。" : "僅保存本機（此瀏覽器）。") + "重新載入套用。");
+    location.reload();
+  };
+  saveBtn.onclick = () => { if (confirm("保存聖誕轉蛋獎池/機率並重新載入套用？")) saveConfig(readForm(), "轉蛋設定"); };
+  resetBtn.onclick = () => { if (confirm("還原為上游 v2.3.0 預設獎池/機率？")) saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
+  const btnRow = xmasEl("div", "row"); btnRow.append(saveBtn, resetBtn);
+  wrap.append(btnRow);
+  const anchor = panel.querySelector("#gmExtraGacha");
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+  else panel.append(wrap);
+  try {
+    const { config } = await xmasFetchCloudConfig();
+    if (config) { current = config; source = "雲端設定（全服同步）"; fillForm(current); }
+  } catch {}
+  status.textContent = "目前顯示：" + source + "。保存後寫入雲端，其他玩家開啟遊戲時同步並自動重新載入一次；雲端讀不到時只影響本機。";
+}
+const xmasGmObserver = new MutationObserver(() => {
+  const panel = document.querySelector("#gmPanel");
+  if (panel && panel.querySelector("#gmExtraGacha")) injectXmasGachaGm(panel).catch(() => {});
+});
+xmasGmObserver.observe(document.documentElement, { childList: true, subtree: true });
+xmasSyncCloudConfig();
