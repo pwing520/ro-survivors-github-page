@@ -251,8 +251,25 @@ async function init() {
   let reconcilePromise = null;
   let reconciledUserId = null;
   const setStatus = text => { status.textContent = text; };
+  // Fork fix: the fixed save button must not cover battle, duplicate the native
+  // character-select cloud button, or overlap Discord / quick-party controls.
+  const elementVisible = (el) => !!el && !el.hidden && !el.classList.contains("hidden") && el.getClientRects().length > 0;
+  const updateSaveButton = () => {
+    const hud = document.getElementById("hud");
+    const lobby = document.getElementById("lobby-ui");
+    const splash = document.getElementById("splash");
+    const charselect = document.getElementById("charselect");
+    const inBattle = document.body.classList.contains("in-standalone-party-battle") || (elementVisible(hud) && hud.classList.contains("has-battle-controls")) || (elementVisible(hud) && !elementVisible(lobby) && !elementVisible(splash) && !elementVisible(charselect));
+    if (inBattle || elementVisible(charselect)) { loginButton.hidden = true; if (inBattle) panel.hidden = true; return; }
+    loginButton.hidden = false;
+    let top = 54;
+    for (const selector of [".sp-top-links", "#lobby-place", "#lobby-quick"]) { const el = document.querySelector(selector); if (!elementVisible(el)) continue; const rect = el.getBoundingClientRect(); if (rect.right > window.innerWidth - 240 && rect.bottom >= top - 8) top = Math.max(top, Math.ceil(rect.bottom) + 8); }
+    loginButton.style.top = top + "px";
+  };
+  setInterval(updateSaveButton, 400);
+  window.addEventListener("resize", updateSaveButton);
   const render = () => {
-    loginButton.hidden = false; loginButton.textContent = user ? "存檔" : "登入"; cloudIdentity.textContent = user ? "已登入：" + (user.email || "") : "未登入";
+    updateSaveButton(); loginButton.textContent = user ? "存檔" : "登入"; cloudIdentity.textContent = user ? "已登入：" + (user.email || "") : "未登入";
     uploadButton.hidden = downloadButton.hidden = logoutButton.hidden = setPasswordButton.hidden = !user;
     if (user) setStatus(`雲端：${user.email ?? ""}`);
     else setStatus("");
