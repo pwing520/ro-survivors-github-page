@@ -1,8 +1,10 @@
+import {bossWindow,initialBossRules,manualBoss,validBossRules} from "./world-boss-settings.mjs";
+import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
-  WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
+  WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, WORLD_BOSS_RANK_LIMIT, mayaWorldGear,
+  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, WORLD_BOSS_RANK_LIMIT, mayaWorldGear,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // The world boss: one shared pool of hunt points per scheduled event. Players
@@ -13,7 +15,7 @@ import {
 // Players are keyed by "kind:id" ("anon:…" now, "account:…" once accounts exist;
 // the HTTP layer decides which key a request may use). Limits are per player, not
 // per run, so extra tabs do not add speed:
-// - a rate bucket of WORLD_BOSS_MAX_POINTS_PER_SEC with a WORLD_BOSS_RESERVE;
+// - non-overlapping reports at the event rate, with no carryover;
 // - one counting run at a time: a newer run takes over, the older one is "replaced".
 //
 // The event keeps a short feed of what happens in it: a player joins, someone
@@ -21,13 +23,12 @@ import {
 // the escape. Players see the others' entries while they fight.
 //
 // times: "always" for hourly starts, or ["HH:MM", ...] in Taiwan time.
-export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, respawnSeconds = null,
-  firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {}, random = Math.random } = {}) {
+export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
+  firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {}, random = Math.random, respawnSeconds = null } = {}) {
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
-  const windowAt = at => worldBossWindow(at, { times, minutes });
+  let ctl={cursor:0,activeId:0,queue:[],history:[],rules:initialBossRules(times,minutes,firstPool),adaptive:firstPool};
+  const windowAt = at => ctl.activeId ? bossWindow(at,ctl.rules) : worldBossWindow(at,{times,minutes});
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
-  if (respawnSeconds != null && (!Number.isFinite(respawnSeconds) || respawnSeconds < 0 || respawnSeconds > 86400)) throw new RangeError("WORLD_BOSS_RESPAWN_SECONDS must be 0-86400");
-  // previous: finished event kept for settlement after an immediate respawn.
   let pool = firstPool, event = null, previous = null, dirty = false, noticed = null;
   // Announcements for the south gate stream (party-server.mjs): "soon" before an
   // event, "open" when it starts, and the feed entries in WORLD_BOSS_NOTICES.
@@ -44,21 +45,36 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     try {
       const saved = JSON.parse(readFileSync(file, "utf8"));
       if (Number.isFinite(saved.pool) && saved.pool > 0) pool = (saved.v ?? 1) < 3 ? saved.pool * WORLD_BOSS_POOL_SCALE : saved.pool;
+      if (saved.bossControl) {
+        const c=saved.bossControl;
+        if((c.activeId && !validBossRules(c.rules))||!Array.isArray(c.queue)||!Array.isArray(c.history)||
+           !c.queue.every(q=>validBossRules(q.rules)&&Number.isSafeInteger(q.due))||
+           !Number.isFinite(c.adaptive)||c.adaptive<=0)throw Error("Invalid boss settings");
+        ctl=c.activeId?c:{...c,rules:ctl.rules};
+      }else{
+        ctl.adaptive=pool;
+        ctl.rules.hp=Math.round(pool);
+      }
       if ((saved.v ?? 1) < 3) dirty = true;
       for (const [from, to] of saved.aliases ?? []) aliases.set(from, to);
-      const restore = savedEvent => savedEvent?.id ? { ...savedEvent, players: new Map((savedEvent.players ?? []).map(player => { const key = player.key ?? "anon:" + player.pid; return [key, { pooled: 0, tokens: WORLD_BOSS_RESERVE, refilledAt: savedEvent.startsAt, active: null, ids: [key], ...player, key, runs: new Map(player.runs ?? []) }]; })) } : null;
-      event = restore(saved.event);
-      previous = restore(saved.previous);
+      if (saved.event?.id) event = { ...saved.event, players: new Map(saved.event.players.map(({ tokens, refilledAt, ...player }) => {
+        const key = player.key ?? `anon:${player.pid}`;
+        // Migrate legacy snapshots without carrying over any saved credit.
+        if (tokens !== undefined || refilledAt !== undefined) dirty = true;
+        const lastReportAt = player.lastReportAt ?? refilledAt ?? player.firstAt ?? saved.event.startsAt;
+        return [key, { pooled: 0, active: null, ids: [key],
+          ...player, key, lastReportAt, runs: new Map(player.runs ?? []) }];
+      })) };
     } catch (error) {
+      if(error.message==="Invalid boss settings")throw error;
       if (error.code !== "ENOENT") log(`world boss snapshot unreadable: ${error.message}`);
     }
   }
-  const serializeEvent = of => of ? { ...of, players: [...of.players.values()].map(player => ({ ...player, runs: [...player.runs] })) } : null;
   function save() {
     if (!file || !dirty) return;
-    const snapshot = { v: 3, pool, aliases: [...aliases],
-      event: serializeEvent(event), previous: serializeEvent(previous) };
-    writeFileSync(`${file}.tmp`, JSON.stringify(snapshot));
+    const snapshot = { v: 3, pool, ...(ctl.cursor?{bossControl:ctl}:{}), aliases: [...aliases],
+      event: event && { ...event, players: [...event.players.values()].map(player => ({ ...player, runs: [...player.runs] })) } };
+    writeFileSync(`${file}.tmp`, JSON.stringify(snapshot), {mode:0o600,flush:true});
     renameSync(`${file}.tmp`, file);
     dirty = false;
   }
@@ -77,83 +93,222 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || event.result) return;
     event.result = result;
     event.endedAt = at;
+    // Pin the pending change to the actual end if a hunt was shortened or
+    // extended. An early victory still leaves the original reward window.
+    for(const job of ctl.queue)if(job.mode==="next" && job.after===event.id)job.due=event.endsAt;
     // Freeze the final standings and the one counting run per player before
     // notifying listeners. These records are private to the event snapshot.
-    if (result === "defeated") event.rankWinners = ranking().slice(0, WORLD_BOSS_RANK_LIMIT)
+    const ranked = ranking();
+    if (result === "defeated") event.rankWinners = ranked.slice(0, WORLD_BOSS_RANK_LIMIT)
       .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
-    const players = [...event.players.values()].filter(player => player.points > 0).length;
-    pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players });
+    const players = ranked.length;
+    ctl.adaptive = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players });
+    pool=ctl.rules.auto?ctl.adaptive:ctl.rules.hp;
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
+    // A failed diagnostic write must never invalidate a victory or its receipt.
+    try { logContributions(event, ranked, file, log); }
+    catch (error) { log(`world boss ${event.id} contribution log failed: ${error.message}`); }
   }
 
-  // Opens the current event, closes an expired one. Called on every request.
-  function openEvent(id, startsAt, endsAt) {
-    event = { id, startsAt, endsAt, max: pool, left: pool, result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
-    dirty = true;
-    log("world boss " + event.id + " opened pool=" + pool);
-    notify("open", { event: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max });
+  const active = () => !!event && !event.result;
+  const version = () => [ctl.cursor,ctl.activeId,event?.id??"-",event?.result??"live"].join("/");
+  const effective = job => job.mode==="next" && active() && job.after===event.id ? event.endsAt : job.due;
+  const sortQueue = () => ctl.queue.sort((a,b)=>effective(a)-effective(b)||a.id-b.id);
+  function openHunt(slot){ if (event?.result) previous = event;
+    event={...slot,max:pool,left:pool,result:null,endedAt:null,lastHit:null,
+      players:new Map(),feed:[],feedSeq:0,low:false};
+    dirty=true;
+    log(`world boss ${event.id} opened pool=${pool}`);
+    notify("open",{event:event.id,startsAt:event.startsAt,endsAt:event.endsAt,max:event.max});
   }
-  function tick(at = now()) {
-    if (event && !event.result && at >= event.endsAt) finish("escaped", event.endsAt);
-    // Immediate respawn (respawnSeconds set, e.g. 0): as soon as Maya is
-    // defeated (or escapes), the next event opens with no hourly wait, so
-    // players can farm her card/pet egg back to back. The finished event
-    // moves to `previous` for settlement/rank claims (see view/claim).
-    const respawnAt = event?.result && respawnSeconds != null ? (event.endedAt ?? event.endsAt) + respawnSeconds * 1000 : null;
-    if (respawnAt != null && at >= respawnAt) {
-      previous = event;
-      const startsAt = Math.max(at, event.startsAt + 1);
-      openEvent("maya-" + startsAt, startsAt, startsAt + minutes * 6e4);
-    } else if (respawnAt == null) {
-      const { current } = windowAt(at);
-      // A snapshot may still contain a half-hour event from the old schedule.
-      // Never replace it with an earlier start or reopen the same time slot.
-      if (current && (!event || current.startsAt > event.startsAt)) openEvent(current.id, current.startsAt, current.endsAt);
-      else if (!event && respawnSeconds != null) openEvent("maya-" + at, at, at + minutes * 6e4);
+  function apply(job,at){
+    const previous=ctl.rules;
+    const rules=ctl.rules=job.rules;
+    ctl.activeId=job.id;
+    // Changing a timetable cannot open a partial hunt in a past time slot.
+    ctl.since=at;
+    dirty=true;
+    if(!rules.auto)pool=rules.hp;
+    else if(!previous.auto)pool=ctl.adaptive;
+    if(!rules.enabled){
+      if(active()){
+        // The escaped wire result safely exits older solo and party clients.
+        // Do not run finish(), archive, roll a reward or calibrate the pool.
+        event={...event,result:"escaped",cancelled:true,endedAt:at,lastHit:null,
+          players:new Map(),feed:[],feedSeq:0};
+        notify("feed",{event:event.id,type:"cancelled",at});
+      }
+      return;
     }
-    const { next } = windowAt(at);
-    const fighting = event && !event.result && at >= event.startsAt && at < event.endsAt;
-    if (next && respawnSeconds == null && !fighting && next.startsAt - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== next.id && next.id !== event?.id) {
-      noticed = next.id;
-      notify("soon", { event: next.id, startsAt: next.startsAt });
+    if(active()){
+      if(!rules.auto && event.max!==rules.hp){
+        event.left=Math.min(rules.hp,Math.max(1,Math.round(event.left/event.max*rules.hp)));
+        event.max=rules.hp;
+      }
+      if(rules.duration!==previous.duration)event.endsAt=Math.max(at,event.startsAt+rules.duration*60000);
+    } else if(rules.schedule==="manual"){
+      const slot=manualBoss(at,rules);
+      // Never reuse the same minute's reward / leaderboard ID.
+      if(slot.id!==event?.id)openHunt(slot);
     }
+  }
+  function nextSlot(at){
+    const after=active()?Math.max(at,event.endsAt-1):at;
+    return windowAt(after).next;
+  }
+  // Only publish the applicable clock fields. Neither the command journal
+  // nor HP overrides belong in the player-facing schedule.
+  function timetable({enabled,schedule,duration,days,times,interval,startMinute}){
+    if(!enabled)return {enabled:false};
+    const base={enabled,schedule,duration};
+    if(schedule==="manual")return base;
+    if(schedule==="weekly")return {...base,days,times:[...times].sort()};
+    return {...base,interval,startMinute};
+  }
+  // Both the south gate and the dungeon must predict the same first playable
+  // hunt. A timed closure can cancel a hunt before the old cutoff, and a
+  // duration edit can move a pending "next" change to a different cutoff.
+  function forecast(at,changes){
+    let next=nextSlot(at);
+    if(!ctl.queue.length)return next;
+    let end=active()?event.endsAt:null, previous=ctl.rules;
+    const pending=ctl.queue.slice();
+    const when=job=>job.mode==="next" && end!=null && job.after===event?.id?end:job.due;
+    while(pending.length){
+      pending.sort((a,b)=>when(a)-when(b)||a.id-b.id);
+      const job=pending.shift(),due=when(job),r=job.rules,old=previous;
+      previous=r;
+      if(changes){
+        const slot=timetable(r);
+        if(JSON.stringify(slot)!==JSON.stringify(timetable(old)) ||
+            (r.enabled && r.schedule==="manual" && (end==null || due>=end))){
+          changes.push({mode:job.mode,effectiveAt:due,...(!old.enabled&&r.enabled?{reopens:true}:{}),...slot});
+        }
+      }
+      if(next && next.startsAt<due){
+        if(!changes)break;
+        continue;
+      }
+      if(!r.enabled){end=null;next=null;continue;}
+      if(end!=null && end<=due)end=null;
+      if(end!=null && r.duration!==old.duration)end=Math.max(due,event.startsAt+r.duration*60000);
+      const earliest=end??due;
+      if(r.schedule==="manual"){
+        next=end==null?manualBoss(due,r):null;
+      }else{
+        const slots=bossWindow(earliest,r);
+        next=slots.current?.startsAt===earliest?slots.current:slots.next;
+      }
+    }
+    return next;
+  }
+  function tick(at=now()){
+    // At an exact tie the old hunt settles first. Apply a scheduled close
+    // before opening a new slot so there is no phantom hunt or reward.
+    let changed=false;
+    for(;;){
+      sortQueue();
+      const job=ctl.queue[0],due=job?effective(job):Infinity;
+      if(active() && event.endsAt<=at && event.endsAt<=due){
+        finish("escaped",event.endsAt);
+        continue;
+      }
+      if(due>at)break;
+      ctl.queue.shift();
+      apply(job,due);
+      changed=true;
+    }
+    if (respawnSeconds != null && ctl.rules.enabled && event?.result && at >= event.endedAt + respawnSeconds * 1000) openHunt({id:"respawn:" + event.endedAt + ":" + at, startsAt: at, endsAt: at + ctl.rules.duration * 60000, ruleId: event.ruleId}); const {current}=windowAt(at);
+    if(current && !active() && current.startsAt>=(ctl.since??0) &&
+       (!event || current.startsAt>event.startsAt && current.startsAt>=(event.endedAt??event.startsAt))){
+      openHunt(current);
+    }
+    if(changed)save();
+    const next=forecast(at);
+    if(next && ctl.rules.enabled && !active() && next.startsAt-at<=WORLD_BOSS_NOTICE_MINUTES*60000 &&
+        noticed!==next.id && next.id!==event?.id){
+      noticed=next.id;
+      notify("soon",{event:next.id,startsAt:next.startsAt});
+    }
+  }
+
+  function manage(actor,request={}){
+    if(!actor)return {error:"denied"};
+    const at=now();
+    tick(at);
+    if(request.mode!=="read"){
+      const {mode,target,due,rules}=request;
+      if(request.version!==version())return {error:"changed"};
+      const before=ctl;
+      const id=ctl.cursor+1;
+      const entry={id,actor,at,mode,prior:ctl.rules};
+      if(mode==="cancel"){
+        if(!ctl.queue.some(q=>q.id===target))return {error:"changed"};
+        entry.target=target;
+        ctl={...ctl,queue:ctl.queue.filter(q=>q.id!==target)};
+      }else{
+        if(!["now","next","at"].includes(mode)||!validBossRules(rules))return {error:"invalid"};
+        if(mode==="now" && !rules.enabled && active() && request.confirmCancel!==event.id)return {error:"confirm_cancel"};
+        if(mode!=="now" && ctl.queue.length>=20)return {error:"full"};
+        if(mode==="next" && (ctl.queue.some(q=>q.mode==="next") || (!active()&&!nextSlot(at))))return {error:"no_next"};
+        const when=mode==="now"?at:mode==="at"?due:active()?event.endsAt:nextSlot(at).startsAt;
+        if(mode!=="now" && (!Number.isSafeInteger(when) || when<=at || when>at+366*86400000 ||
+           ctl.queue.some(q=>effective(q)===when)))return {error:"invalid_time"};
+        if(rules.enabled && rules.schedule==="manual" && !active() && manualBoss(when,rules).id===event?.id)
+          return {error:"same_minute"};
+        entry.rules=structuredClone(rules);
+        entry.due=when;
+        if(mode==="next"&&active())entry.after=event.id;
+        ctl={...ctl,queue:[...ctl.queue,entry]};
+      }
+      ctl.cursor=id;
+      ctl.history=[entry,...ctl.history].slice(0,30);
+      dirty=true;
+      // Persist the intent before changing live HP or closing the hunt.
+      // If the second write fails, the persisted job is replayed on restart.
+      try { save(); }
+      catch(error){ctl=before;dirty=true;log("world boss settings save failed");return {error:"unavailable"};}
+      tick(at);
+    }
+    return {version:version(),now:at,open:active(),activeId:ctl.activeId,rules:ctl.rules,
+      nextStart:forecast(at)?.startsAt??null,canQueueNext:active()||!!nextSlot(at),pool,adaptive:ctl.adaptive,
+      event:event && {id:event.id,start:event.startsAt,end:event.endsAt,max:event.max,left:Math.round(event.left),
+        players:ranking().length,result:event.cancelled?"cancelled":event.result},
+      queue:ctl.queue.map(q=>({...q,effectiveAt:effective(q)})),history:ctl.history};
   }
 
   // listener(type, data) for "soon", "open" and "feed"; returns an unsubscribe.
   function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 
   function ranking(of = event) {
-    if (!of) return [];
     return [...of.players.values()].filter(player => player.points > 0).sort((a, b) => b.points - a.points || a.firstAt - b.firstAt);
   }
 
   function view(key = null, at = now()) {
     tick(at);
-    const { next } = windowAt(at);
-    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: event?.result && respawnSeconds != null ? (event.endedAt ?? event.endsAt) + respawnSeconds * 1000 : next?.startsAt ?? null };
-    if (!event) return { ...base, event: null, me: null, previous: null };
+    const scheduleChanges=[],next=forecast(at,scheduleChanges);
+    const prevRows = previous && previous !== event ? ranking(previous) : []; const prevOwn = key && previous ? previous.players.get(resolve(key)) : null; const previousView = previous && previous !== event ? {id: previous.id, result: previous.result, endedAt: previous.endedAt, players: prevRows.length, top: prevRows.slice(0, 10).map(({name, job, points}) => ({name, job, points: worldBossWholePoints(points)})), me: prevOwn ? {points: worldBossWholePoints(prevOwn.points), rank: prevRows.findIndex(r => r === prevOwn) + 1 || null, claimed: !!prevOwn.claimed} : null} : null; const base = { now: at, previous: previousView, scheduleChanges, ...(ctl.rules.enabled?{timetable:timetable(ctl.rules)}:{disabled:true}),
+      active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
+    if (!event) return { ...base, event: null, me: null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
     const own = key ? event.players.get(resolve(key)) : null;
-    const prevRanked = ranking(previous);
-    const prevOwn = key && previous ? previous.players.get(resolve(key)) : null;
-    const previousView = previous ? { event: { id: previous.id, startsAt: previous.startsAt, endsAt: previous.endsAt, max: previous.max, left: Math.round(previous.left), result: previous.result, endedAt: previous.endedAt, lastHit: previous.lastHit, players: prevRanked.length, top: prevRanked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })) }, me: !key ? null : prevOwn ? { points: Math.floor(prevOwn.points), pooled: Math.floor(prevOwn.pooled), rank: prevRanked.indexOf(prevOwn) + 1 || null } : { points: 0, pooled: 0, rank: null } } : null;
     return { ...base,
-      event: { id: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
+      event: { id: event.id, ...(event.cancelled?{cancelled:true}:{}), startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
         share, phase: worldBossPhase(share), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
-        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
+        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: worldBossWholePoints(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
-      me: !key ? null : own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
-        : { points: 0, pooled: 0, rank: null }, previous: previousView };
+      me: !key ? null : own ? { points: worldBossWholePoints(own.points), pooled: worldBossWholePoints(own.pooled), rank: ranked.indexOf(own) + 1 || null }
+        : { points: 0, pooled: 0, rank: null } };
   }
 
   // A report: points since the run's last accepted report. Sequence numbers only
   // go up, so a retried report is acknowledged without being counted twice.
   // burrows: how many times the queen burrowed since the last report; it only
   // feeds the event's feed, and needs at least the burrow bonus in accepted points.
-  function report({ key, name, job, run: runId, seq, points, burrows = 0, eventId }, at = now()) {
+  function report({ key, name, job, run: runId, seq, points, rawDamage, burrows = 0, eventId }, at = now()) {
     tick(at);
     if (!event || at < event.startsAt || (eventId && event.id !== eventId))
       return { accepted: 0, pooled: 0, reason: "closed" };
@@ -172,7 +327,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!player) {
       if (event.players.size >= 100000) return { accepted: 0, pooled: 0, reason: "full" };
       player = { key, ids: [key], name, job, points: 0, pooled: 0, firstAt: at,
-        tokens: WORLD_BOSS_RESERVE, refilledAt: at, active: null, runs: new Map() };
+        lastReportAt: event.startsAt, active: null, runs: new Map() };
       event.players.set(key, player);
       player.name = name; player.job = job;
       say("join", at, player);
@@ -188,15 +343,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (seq <= run.seq) return { accepted: 0, pooled: 0, reason: "duplicate" };
     run.seq = seq;
     dirty = true;
-    player.tokens = Math.min(WORLD_BOSS_RESERVE, player.tokens + (at - player.refilledAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
-    player.refilledAt = at;
-    const accepted = Math.max(0, Math.min(points, player.tokens));
+    // Idle clients only poll for status. Never credit more than the latest
+    // report interval or reuse any part of a previous report across runs.
+    const from = Math.max(player.lastReportAt, at - WORLD_BOSS_REPORT_SECS * 1000);
+    const limit = worldBossPointLimit(from - event.startsAt, at - event.startsAt);
+    player.lastReportAt = Math.max(player.lastReportAt, at);
+    const accepted = Math.max(0, Math.min(points, limit));
     run.lastAccepted = accepted;
     // Every accepted point deals one damage. Only overkill counts toward rank alone.
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
-    player.tokens -= accepted;
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
+    recordContribution(player, { points, rawDamage, limit, accepted, pooled });
     const burrowed = accepted >= WORLD_BOSS_BURROW_BONUS ? burrows : 0;
     if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
@@ -219,8 +377,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // settlement can recover its receipt. Public views never include it.
   function claimRankReward({ key, run, eventId, claimId }, at = now()) {
     tick(at);
-    const target = event?.id === eventId ? event : previous?.id === eventId ? previous : null;
-    if (target?.result !== "defeated" || !target.rankWinners)
+    const target = event?.id === eventId ? event : previous?.id === eventId ? previous : null; if (target?.result !== "defeated" || !target.rankWinners)
       return { status: "ineligible" };
     const owner = resolve(key);
     const winners = target.rankWinners.filter(winner => resolve(winner.key) === owner);
@@ -255,8 +412,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (!into) event.players.set(toKey, { ...from, key: toKey, ids: [toKey, ...from.ids] });
       else {
         into.points += from.points; into.pooled += from.pooled; into.firstAt = Math.min(into.firstAt, from.firstAt);
+        mergeContributions(into, from);
         into.ids = [...new Set([...into.ids, ...from.ids])];
-        into.tokens = Math.min(into.tokens, from.tokens);
+        into.lastReportAt = Math.max(into.lastReportAt, from.lastReportAt);
         for (const [id, run] of from.runs) into.runs.set(id, run);
       }
     }
@@ -264,5 +422,5 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return true;
   }
 
-  return { view, report, claimRankReward, link, tick, save, subscribe, get pool() { return pool; } };
+  return { manage, view, report, claimRankReward, link, tick, save, subscribe, get pool() { return pool; } };
 }

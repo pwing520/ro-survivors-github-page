@@ -838,6 +838,8 @@ html.phone-ui #hud #timer-box {
   max-height:max(48px, calc(var(--strip-room) - 48px));
 }
 .phone-ui #battle-controls .battle-auto-list .battle-control { min-height:44px; touch-action:pan-y; }
+/* The phone strip grows upward from its 自動 header, so the end of the list is the top: 賣出 goes there. */
+.phone-ui #battle-controls .battle-auto-list [data-battle-control=autoSell] { order:-1; }
 @media (orientation:landscape) {
   html.phone-ui {
     --ph-map:clamp(92px,25dvh,110px);
