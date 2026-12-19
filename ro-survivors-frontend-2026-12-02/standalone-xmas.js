@@ -417,7 +417,7 @@ export const XMAS_GARM_PET = Object.freeze({
 
 // Christmas headgear from the client (scripts/build_xmas_cosmetics.py), as appearance-only cosmetics.
 export const XMAS_COSMETICS = Object.freeze([3, 4, 5].flatMap((ball) => (__gmXmasCfg.cosmetics[ball] || []).map((e) => Object.freeze({ id: e.id, slot: e.slot, ball }))));const __XMAS_COSMETICS_UPSTREAM = Object.freeze([
-  const __XMAS_COSMETICS_UPSTREAM = Object.freeze([ ...[2236, 5381, 5382, 5384, 5738, 5742, 18671, 19413, 19955, 19686, 19976, 20222, 31132, 400232].map(id => ({ id, slot: "head_top", ball: 3 })),
+  ...[2236, 5381, 5382, 5384, 5738, 5742, 18671, 19413, 19955, 19686, 19976, 20222, 31132, 400232].map(id => ({ id, slot: "head_top", ball: 3 })),
   { id: 5811, slot: "head_low", ball: 3 },
   ...[31908, 400558, 400585, 19685, 20269].map(id => ({ id, slot: "head_top", ball: 4 })),
   { id: 5610, slot: "head_mid", ball: 4 }, { id: 420428, slot: "head_low", ball: 4 },
