@@ -747,7 +747,7 @@ async function injectXmasGachaGm(panel) {
   const mod = await xmasCfgModule();
   let current = mod.loadXmasGachaConfig();
   let source = "本機保存值（尚無雲端設定時為上游預設）";
-  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha"; wrap.style.cssText = "border:1px solid #4a6b4f;border-radius:10px;padding:10px;margin:10px 0;background:#123524;color:#eaffea;max-height:70vh;overflow:auto";
+  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha"; wrap.style.cssText = "border:1px solid #4a6b4f;border-radius:10px;padding:10px;margin:10px 0;background:#123524;color:#eaffea;max-height:70vh;overflow:auto;width:100%;box-sizing:border-box;flex:0 0 100%";
   wrap.append(xmasEl("h3", null, "🎄 薑餅城雪夜祭轉蛋（GM 自訂）"));
   const status = xmasEl("div", "hint", "讀取雲端設定中…"); wrap.append(status);
   // ① 活動道具發放（可搜尋）
@@ -852,11 +852,11 @@ async function injectXmasGachaGm(panel) {
       cloudOk = true;
     } catch (e) { status.textContent = "雲端保存失敗（" + e.message + "），僅保存本機。"; }
     mod.saveXmasGachaConfigLocal(clean);
-    alert(label + (cloudOk ? "已保存到雲端，其他玩家開啟遊戲時自動同步。" : "僅保存本機（此瀏覽器）。") + "重新載入套用。");
+    status.textContent = label + (cloudOk ? "已保存到雲端，重新載入套用…" : "僅保存本機，重新載入套用…");
     location.reload();
   };
-  saveBtn.onclick = () => { if (confirm("保存聖誕轉蛋獎池/機率並重新載入套用？")) saveConfig(readForm(), "轉蛋設定"); };
-  resetBtn.onclick = () => { if (confirm("還原為上游 v2.3.0 預設獎池/機率？")) saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
+  saveBtn.onclick = () => { status.textContent = "保存中…"; saveConfig(readForm(), "轉蛋設定"); };
+  resetBtn.onclick = () => { status.textContent = "還原中…"; saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
   const btnRow = xmasEl("div", "row"); btnRow.append(saveBtn, resetBtn);
   wrap.append(btnRow);
   const anchor = [...panel.children].find((c) => c.querySelector && c.querySelector("b") && c.querySelector("b").textContent.includes("扭蛋"));
