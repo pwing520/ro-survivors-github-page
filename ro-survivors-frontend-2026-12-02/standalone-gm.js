@@ -747,7 +747,7 @@ async function injectXmasGachaGm(panel) {
   const mod = await xmasCfgModule();
   let current = mod.loadXmasGachaConfig();
   let source = "本機保存值（尚無雲端設定時為上游預設）";
-  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha"; wrap.style.cssText = "border:1px solid #4a6b4f;border-radius:10px;padding:10px;margin:10px 0;background:rgba(20,60,35,.35)";
+  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha"; wrap.style.cssText = "border:1px solid #4a6b4f;border-radius:10px;padding:10px;margin:10px 0;background:#123524;color:#eaffea;max-height:70vh;overflow:auto";
   wrap.append(xmasEl("h3", null, "🎄 薑餅城雪夜祭轉蛋（GM 自訂）"));
   const status = xmasEl("div", "hint", "讀取雲端設定中…"); wrap.append(status);
   // ① 活動道具發放（可搜尋）
@@ -860,7 +860,7 @@ async function injectXmasGachaGm(panel) {
   const btnRow = xmasEl("div", "row"); btnRow.append(saveBtn, resetBtn);
   wrap.append(btnRow);
   const anchor = [...panel.children].find((c) => c.querySelector && c.querySelector("b") && c.querySelector("b").textContent.includes("扭蛋"));
-  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+  panel.append(wrap);
   else panel.append(wrap);
   try {
     const { config } = await xmasFetchCloudConfig();
