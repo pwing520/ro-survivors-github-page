@@ -747,7 +747,7 @@ async function injectXmasGachaGm(panel) {
   const mod = await xmasCfgModule();
   let current = mod.loadXmasGachaConfig();
   let source = "本機保存值（尚無雲端設定時為上游預設）";
-  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha";
+  const wrap = xmasEl("div", "section"); wrap.id = "gmXmasGacha"; wrap.style.cssText = "border:1px solid #4a6b4f;border-radius:10px;padding:10px;margin:10px 0;background:rgba(20,60,35,.35)";
   wrap.append(xmasEl("h3", null, "🎄 薑餅城雪夜祭轉蛋（GM 自訂）"));
   const status = xmasEl("div", "hint", "讀取雲端設定中…"); wrap.append(status);
   // ① 活動道具發放（可搜尋）
@@ -859,7 +859,7 @@ async function injectXmasGachaGm(panel) {
   resetBtn.onclick = () => { if (confirm("還原為上游 v2.3.0 預設獎池/機率？")) saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
   const btnRow = xmasEl("div", "row"); btnRow.append(saveBtn, resetBtn);
   wrap.append(btnRow);
-  const anchor = panel.querySelector("#gmExtraGacha");
+  const anchor = [...panel.children].find((c) => c.querySelector && c.querySelector("b") && c.querySelector("b").textContent.includes("扭蛋"));
   if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
   else panel.append(wrap);
   try {
@@ -869,8 +869,8 @@ async function injectXmasGachaGm(panel) {
   status.textContent = "目前顯示：" + source + "。保存後寫入雲端，其他玩家開啟遊戲時同步並自動重新載入一次；雲端讀不到時只影響本機。";
 }
 const xmasGmObserver = new MutationObserver(() => {
-  const panel = document.querySelector("#gmPanel");
-  if (panel && panel.querySelector("#gmExtraGacha")) injectXmasGachaGm(panel).catch(() => {});
+  const panel = document.querySelector("#gm-panel");
+  if (panel) injectXmasGachaGm(panel).catch(() => {});
 });
 xmasGmObserver.observe(document.documentElement, { childList: true, subtree: true });
 xmasSyncCloudConfig();
