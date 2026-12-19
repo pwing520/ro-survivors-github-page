@@ -11,12 +11,12 @@ export const XMAS_CARDS = Object.freeze({
 
 // Ball index (standalone-xmas.js XMAS_BALLS) -> cards and the chance that one opening gives a card.
 // Same odds as the Lantern Festival: festival ball 1%, the two MVP balls 2%.
-export const XMAS_BALL_CARDS = Object.freeze({
-  3: Object.freeze([4109, 4417, 4415, 4243, 95101, 95102]),
-  4: Object.freeze([4318]),
-  5: Object.freeze([4324]),
+import { XMAS_GACHA_CONFIG as __gmXmasCfg } from "./standalone-xmas-gacha-config.js"; export const XMAS_BALL_CARDS = Object.freeze({
+  3: Object.freeze([...(__gmXmasCfg.cards[3] || [])]),
+  4: Object.freeze([...(__gmXmasCfg.cards[4] || [])]),
+  5: Object.freeze([...(__gmXmasCfg.cards[5] || [])]),
 });
-export const XMAS_BALL_CARD_RATES = Object.freeze({ 3: .01, 4: .02, 5: .02 });
+export const XMAS_BALL_CARD_RATES = Object.freeze({ ...__gmXmasCfg.cardRates });
 
 export const COOKIE_FEAST = Object.freeze({ kills: 25, heal: .05 });
 export const MARIN_CHILL = Object.freeze({ chance: .05, seconds: 2 });
