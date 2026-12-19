@@ -157,12 +157,12 @@ async function init() {
 
   gmButton.onclick = async () => {
     if (!(await isGmAdmin())) { alert("GM 面板只有管理員能開（請用管理員 email 雲端登入）"); return; }
-    if (sessionStorage.getItem("ro-gm-unlocked") !== "1") {
+    if (false) { // 管理員 email 已驗證，免密碼直接開
       const password = prompt("GM 密碼：");
       if (password !== GM_PASSWORD) { if (password !== null) alert("密碼錯誤"); return; }
       sessionStorage.setItem("ro-gm-unlocked", "1");
     }
-    openPanel(gearIds);
+    } openPanel(gearIds);
   };
 }
 
