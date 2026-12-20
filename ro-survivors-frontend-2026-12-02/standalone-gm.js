@@ -878,7 +878,7 @@ function gmSimplifyUi(){
 const btns=[...document.querySelectorAll("button")].filter(b=>["GM","GM選單"].includes(b.textContent.trim()));
 btns.forEach((b,i)=>{if(i>0)b.remove();else b.textContent="GM選單";});
 const panel=document.querySelector("#gm-panel");if(!panel)return;const box=panel.firstElementChild;if(!box)return;
-const h=box.querySelector("h2");if(h)h.textContent="GM選單（達令專用）";
+const h=box.firstElementChild;if(h&&h.textContent.includes("GM"))h.textContent="GM選單（達令專用）";
 const xh=[...box.querySelectorAll("h3")].find(x=>x.textContent.includes("聖誕"));if(xh)xh.textContent="🎄 聖誕專區（同一個 GM 選單裡的一區）";
 if(box.querySelector("#gmApplyBar")){gmSyncBar(box);return;}
 const bar=document.createElement("div");bar.id="gmApplyBar";bar.style.cssText="position:sticky;top:0;z-index:5;background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0;display:flex;gap:8px;align-items:center";
