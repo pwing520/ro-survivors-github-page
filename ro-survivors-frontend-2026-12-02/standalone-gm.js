@@ -9,7 +9,7 @@ async function gmSupabaseClient() {
   const { getSupabaseClient } = await import("./standalone-supabase.js");
   return getSupabaseClient();
 }
-let cachedAdminEmail = null; let lastAdminCheckAt = 0; const GM_RESUME_KEY = "ro-survivors.gm-resume.v1"; function markGmResume() { try { sessionStorage.setItem(GM_RESUME_KEY, String(Date.now())); } catch {} } function resumeGmPanelAfterReload() { let at = 0; try { at = Number(sessionStorage.getItem(GM_RESUME_KEY) || 0); if (at) sessionStorage.removeItem(GM_RESUME_KEY); } catch {} if (!at || Date.now() - at > 120000) return; const started = Date.now(); const timer = setInterval(() => { const gmBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "GM"); if (gmBtn) { clearInterval(timer); gmBtn.click(); return; } const startBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("開始遊戲")); if (startBtn) startBtn.click(); if (Date.now() - started > 20000) clearInterval(timer); }, 500); }
+let cachedAdminEmail = null; let lastAdminCheckAt = 0; const GM_RESUME_KEY = "ro-survivors.gm-resume.v1"; function markGmResume() { try { sessionStorage.setItem(GM_RESUME_KEY, String(Date.now())); } catch {} } function resumeGmPanelAfterReload() { let at = 0; try { at = Number(sessionStorage.getItem(GM_RESUME_KEY) || 0); if (at) sessionStorage.removeItem(GM_RESUME_KEY); } catch {} if (!at || Date.now() - at > 120000) return; const started = Date.now(); const timer = setInterval(() => { const gmBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("GM")); if (gmBtn) { clearInterval(timer); gmBtn.click(); return; } const startBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("開始遊戲")); if (startBtn) startBtn.click(); if (Date.now() - started > 20000) clearInterval(timer); }, 500); }
 async function isGmAdmin() {
   if (cachedAdminEmail === GM_ADMIN_EMAIL) return true; if (Date.now() - lastAdminCheckAt < 3000) return false; lastAdminCheckAt = Date.now();
   try {
@@ -873,3 +873,24 @@ const xmasGmObserver = new MutationObserver(() => {
 });
 xmasGmObserver.observe(document.documentElement, { childList: true, subtree: true });
 xmasSyncCloudConfig();
+function gmSyncBar(box){const t=box.querySelector("#gmBarText");if(!t)return;const p=[...box.querySelectorAll("div")].find(d=>/^(待套用|尚無待套用)/.test(d.textContent));t.textContent=p?p.textContent:"還沒改任何東西";}
+function gmSimplifyUi(){
+const btns=[...document.querySelectorAll("button")].filter(b=>["GM","GM選單"].includes(b.textContent.trim()));
+btns.forEach((b,i)=>{if(i>0)b.remove();else b.textContent="GM選單";});
+const panel=document.querySelector("#gm-panel");if(!panel)return;const box=panel.firstElementChild;if(!box)return;
+const h=box.querySelector("h2");if(h)h.textContent="GM選單（達令專用）";
+const xh=[...box.querySelectorAll("h3")].find(x=>x.textContent.includes("聖誕"));if(xh)xh.textContent="🎄 聖誕專區（同一個 GM 選單裡的一區）";
+if(box.querySelector("#gmApplyBar")){gmSyncBar(box);return;}
+const bar=document.createElement("div");bar.id="gmApplyBar";bar.style.cssText="position:sticky;top:0;z-index:5;background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0;display:flex;gap:8px;align-items:center";
+const txt=document.createElement("span");txt.id="gmBarText";txt.style.cssText="flex:1;font-size:13px";txt.textContent="還沒改任何東西";
+const btn=document.createElement("button");btn.textContent="✅ 套用修改";btn.style.cssText="background:#22c55e;color:#052e16;font-weight:bold;padding:8px 14px;border-radius:6px";
+btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>x.textContent.includes("套用（自動備份"));if(a)a.click();};
+bar.append(txt,btn);
+const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，會自動回來並顯示成功。";
+box.insertBefore(guide,box.children[1]||null);box.insertBefore(bar,guide.nextSibling);
+try{const applied=sessionStorage.getItem("ro-survivors.gm-applied");if(applied){const ok=document.createElement("div");ok.style.cssText="background:#052e16;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0";ok.textContent="✅ 已套用成功："+applied;sessionStorage.removeItem("ro-survivors.gm-applied");box.insertBefore(ok,guide);}}catch{}
+const applyBtn=[...box.querySelectorAll("button")].find(x=>x.textContent.includes("套用（自動備份"));
+if(applyBtn&&!applyBtn.dataset.gmHook){applyBtn.dataset.gmHook="1";applyBtn.addEventListener("click",()=>{const p=[...box.querySelectorAll("div")].find(d=>d.textContent.startsWith("待套用"));try{if(p)sessionStorage.setItem("ro-survivors.gm-applied",p.textContent.replace(/^待套用：?/,""));}catch{}},true);}
+gmSyncBar(box);
+}
+setInterval(gmSimplifyUi,800);gmSimplifyUi();
