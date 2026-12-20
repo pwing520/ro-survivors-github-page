@@ -100,7 +100,7 @@ function patchMainBundle(text) {
   // keep the original single visual, since the server credits those balls.
   text = replaceOnce(
     text,
-    /seasonBall\(enemy\)\{[\s\S]*?const ball=sR\[enemy\.def\.id\];\s*if\(ball===undefined\|\|enemy\.def\.group&&this\.bosses\.some\(b=>b!==enemy&&!b\.dead&&b\.def\.group===enemy\.def\.group\)\)return;\s*if\(this\.localStageLoot&&!\(this\.standaloneParty&&this\.coop\?\.replica&&this\.partyFestivalSnynced\)\)\{[\s\S]*?this\.runBalls\.push\(ball\);\n[\s\S]*?this.dropPickup\("ball",enemy\.x,enemy\.y\+10,ball\);\s*\}/g,
+    /seasonBall\(enemy\)\{[\s\S]*?this\.dropPickup\("ball"[^;]*;\s*\}/g,
     'seasonBall(enemy){\n' +
     '  if(!this.script.season)return;\n' +
     '  const ball=sR[enemy.def.id];\n' +
