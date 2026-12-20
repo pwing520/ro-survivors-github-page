@@ -9,14 +9,14 @@ async function gmSupabaseClient() {
   const { getSupabaseClient } = await import("./standalone-supabase.js");
   return getSupabaseClient();
 }
-let cachedAdminEmail = null; // auth 事件更新，避免每次檢查都 getSession
+let cachedAdminEmail = null; let lastAdminCheckAt = 0; const GM_RESUME_KEY = "ro-survivors.gm-resume.v1"; function markGmResume() { try { sessionStorage.setItem(GM_RESUME_KEY, String(Date.now())); } catch {} } function resumeGmPanelAfterReload() { let at = 0; try { at = Number(sessionStorage.getItem(GM_RESUME_KEY) || 0); if (at) sessionStorage.removeItem(GM_RESUME_KEY); } catch {} if (!at || Date.now() - at > 120000) return; const started = Date.now(); const timer = setInterval(() => { const gmBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "GM"); if (gmBtn) { clearInterval(timer); gmBtn.click(); return; } const startBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("開始遊戲")); if (startBtn) startBtn.click(); if (Date.now() - started > 20000) clearInterval(timer); }, 500); }
 async function isGmAdmin() {
-  if (cachedAdminEmail !== null) return cachedAdminEmail === GM_ADMIN_EMAIL;
+  if (cachedAdminEmail === GM_ADMIN_EMAIL) return true; if (Date.now() - lastAdminCheckAt < 3000) return false; lastAdminCheckAt = Date.now();
   try {
     const client = await gmSupabaseClient();
     if (!client) return false;
     const { data: { session } } = await client.auth.getSession();
-    cachedAdminEmail = session?.user?.email?.toLowerCase() ?? "";
+    cachedAdminEmail = session?.user?.email?.trim().toLowerCase() ?? "";
     return cachedAdminEmail === GM_ADMIN_EMAIL;
   } catch { return false; }
 }
@@ -39,7 +39,7 @@ const MATERIALS = [
   [7619, "7619 濃縮鋁（鐵匠已不用）"],
   [22682, "22682 未命名素材（名稱待查）"],
   [6481, "6481 未命名素材（名稱待查）"],
-  [11723, "11723 未命名素材（名稱待查）"],
+  [11723, "11723 未命名素材（名稱待查）"], [9148, "9148 🥚 Evil Snake Lord 寵物蛋（蛇王）"], [9149, "9149 🥚 蟻后寵物蛋"], [9150, "9150 🥚 卡崙寶寶寵物蛋"],
 ];
 // 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
 const CARDS = [[4003, "4003 未命名卡片（名稱待查）"], [4007, "4007 未命名卡片（名稱待查）"], [4085, "4085 未命名卡片（名稱待查）"], [4143, "4143 未命名卡片（名稱待查）"], [4144, "4144 未命名卡片（名稱待查）"]];
@@ -134,7 +134,7 @@ const amount = input => {
 };
 
 async function init() {
-  watchTitleBadge();
+  watchTitleBadge(); resumeGmPanelAfterReload();
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
   let gearIds = [];
@@ -150,7 +150,7 @@ async function init() {
   try {
     const client = await gmSupabaseClient();
     client?.auth.onAuthStateChange((_event, session) => {
-      cachedAdminEmail = session?.user?.email?.toLowerCase() ?? "";
+      cachedAdminEmail = session?.user?.email?.trim().toLowerCase() ?? "";
       gmButton.hidden = cachedAdminEmail !== GM_ADMIN_EMAIL;
     });
   } catch {}
@@ -338,9 +338,9 @@ function openPanel(gearIds) {
       charSelect.append(option);
     });
     const levelInput = numInput(99, 70);
-    const jobLevelInput = numInput(50, 70);
+    const jobLevelInput = numInput(50, 70); const expInput = numInput(0, 90); const jobExpInput = numInput(0, 90);
     row(chars, charSelect);
-    row(chars, el("span", "基本等級"), levelInput, el("span", "職業等級"), jobLevelInput,
+    row(chars, el("span", "基本等級"), levelInput, el("span", "職業等級"), jobLevelInput, el("span", "基本經驗"), expInput, el("span", "職業經驗"), jobExpInput,
       actionButton("設定", () => {
         const character = characters[Number(charSelect.value)];
         const level = amount(levelInput);
@@ -348,9 +348,9 @@ function openPanel(gearIds) {
         if (!character || !level || !jobLevel) return;
         character.level = level;
         character.jobLevel = jobLevel;
-        character.exp = 0;
-        character.jobExp = 0;
-        stage(`${character.name} 等級 → Lv${level} / Job Lv${jobLevel}（經驗歸零）`);
+        character.exp = amount(expInput);
+        character.jobExp = amount(jobExpInput);
+        stage(`${character.name} 等級 → Lv${level} / Job Lv${jobLevel}（經驗 ${character.exp} / 職業經驗 ${character.jobExp}）`);
       }));
   }
 
@@ -358,7 +358,7 @@ function openPanel(gearIds) {
   const titleSection = section("GM 專屬稱號");
   const titleInput = el("input", null, "width:160px");
   titleInput.value = account.gmTitle || "GM達令";
-  titleInput.maxLength = 24;
+  titleInput.maxLength = 24; row(titleSection, el("span", account.gmTitle ? `目前稱號：【${account.gmTitle}】` : "目前還沒有稱號：按「設定稱號」後，再按最下方「套用並重新載入」才生效"));
   row(titleSection, el("span", "稱號"), titleInput, actionButton("設定稱號", () => {
     const title = titleInput.value.trim().slice(0, 24);
     if (!title) return;
@@ -613,7 +613,7 @@ function openPanel(gearIds) {
     backupLocal();
     localStorage.setItem(accountKey, JSON.stringify(account));
     localStorage.setItem(charactersKey, JSON.stringify(characters));
-    location.reload();
+    markGmResume(); location.reload();
   });
   applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
   row(footer, applyButton, actionButton("關閉（不套用）", () => overlay.remove()));
@@ -624,7 +624,7 @@ function openPanel(gearIds) {
 init().catch(error => console.error("GM panel init", error));
 // 轉蛋/扭蛋發放 + 面板搜尋（追加注入，不改既有分區與套用流程；面板僅管理員可開）：
 // 薑餅城雪夜祭：12355 聖誕節禮物、22685 冰暴騎士的禮物、7036 卡崙之牙、7219 許願襪與三種碎片（account.materials 道具）。
-const GACHA_BALLS = [[12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"]];
+const GACHA_BALLS = [[12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"], [25764, "25764 白蛇扭蛋球（白素貞）"], [25761, "25761 節慶扭蛋球"]];
 function gachaSelect() {
   const select = el("select");
   for (const [id, name] of GACHA_BALLS) {
@@ -650,17 +650,17 @@ function injectGmExtras(overlay) {
   const box = overlay.firstElementChild;
   if (!box) return;
   overlay.dataset.gmExtras = "1";
-  const sections = () => [...box.querySelectorAll(":scope > div")].filter((d) => d.firstElementChild?.tagName === "B");
+  const sections = () => [...box.querySelectorAll(":scope > div")].filter((d) => d.id === "gmXmasGacha" || d.firstElementChild?.tagName === "B" || d.firstElementChild?.tagName === "H3");
   const gmSearch = el("input");
   gmSearch.type = "search";
-  gmSearch.placeholder = "搜尋分區：聖誕、許願襪、12355、扭蛋、卡片、裝備、稱號…";
+  gmSearch.placeholder = "搜尋全部道具名稱／ID 或分區：聖誕、許願襪、白蛇、25764、扭蛋、卡片、裝備、稱號…";
   gmSearch.style.cssText = "width:100%;padding:8px;border-radius:8px;border:1px solid #555;background:#1c1c22;color:#fff;margin-top:8px";
   gmSearch.addEventListener("input", () => {
-    const q = gmSearch.value.trim();
-    for (const s of sections()) s.style.display = !q || s.textContent.includes(q) ? "" : "none";
+    const q = gmSearch.value.trim().toLowerCase();
+    for (const s of sections()) s.style.display = !q || s.textContent.toLowerCase().includes(q) ? "" : "none";
   });
   const first = sections()[0];
-  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch);
+  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent === "裝備")?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 7 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按最下方「套用並重新載入」，會自動回角色選擇並重開 GM 面板，不用重新登入`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
   const wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
   wrap.append(el("b", "轉蛋/扭蛋"));
   const select = gachaSelect();
@@ -674,7 +674,7 @@ function injectGmExtras(overlay) {
     account.materials ??= {};
     account.materials[select.value] = (account.materials[select.value] ?? 0) + n;
     localStorage.setItem(accountKey, JSON.stringify(account));
-    location.reload();
+    markGmResume(); location.reload();
   })));
   wrap.append(el("div", "全服發放請用下方「全服發放」區的轉蛋列。", "font-size:12px;opacity:.75;margin-top:4px"));
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
@@ -697,7 +697,7 @@ function injectGmExtras(overlay) {
         grantStatus.textContent = error ? `發放失敗：${error.message}` : "已發放，所有玩家登入後領取。";
       } catch (e) { grantStatus.textContent = `發放失敗：${e?.message ?? e}`; }
     })));
-    grants.append(grantStatus);
+    grants.append(grantStatus); const playerSec = sections().find((s) => s.firstElementChild.textContent === "玩家管理"); if (playerSec && !playerSec.querySelector("#gmTargetGrant")) { const tg = el("div", null, "margin-top:8px;border-top:1px solid #333;padding-top:8px"); tg.id = "gmTargetGrant"; const tgEmail = document.createElement("input"); tgEmail.type = "email"; tgEmail.placeholder = "指定玩家信箱"; tgEmail.style.cssText = "width:100%;box-sizing:border-box;margin-bottom:6px"; const tgSelect = document.createElement("select"); for (const [id, label] of [...MATERIALS, ...GACHA_BALLS]) { const o = document.createElement("option"); o.value = id; o.textContent = label; tgSelect.append(o); } const tgQty = numInput(1); const tgStatus = el("div", "", "font-size:12px;opacity:.85"); tg.append(el("div", "幫指定玩家改東西（發道具到該玩家帳號，登入後領取）", "font-size:12px;opacity:.85;margin-bottom:6px"), tgEmail, gmExtraRow(el("span", "道具（素材/轉蛋）"), tgSelect, tgQty, gmExtraButton("發給該玩家", async () => { const email = tgEmail.value.trim().toLowerCase(); const n = amount(tgQty); if (!email || !n) { tgStatus.textContent = "請填玩家信箱與數量"; return; } if (!confirm(`發給 ${email}：${tgSelect.selectedOptions[0]?.textContent} ×${n}？`)) return; try { const client = await gmSupabaseClient(); const { error } = await client.from("grants").insert({ title: "GM達令指定發放", payload: { targetEmail: email, materials: { [tgSelect.value]: n } } }); tgStatus.textContent = error ? `發放失敗：${error.message}` : `已發給 ${email}，對方登入後領取。`; } catch (e) { tgStatus.textContent = `發放失敗：${e?.message ?? e}`; } })), tgStatus); playerSec.append(tg); }
   }
 }
 new MutationObserver(() => injectGmExtras(document.getElementById("gm-panel"))).observe(document.body, { childList: true });
@@ -737,8 +737,7 @@ async function xmasSyncCloudConfig() {
     mod.saveXmasGachaConfigLocal(config);
     const guard = "ro-xmas-gacha-synced:" + JSON.stringify(config).length + ":" + (config.cardRates[3] + "-" + config.cardRates[4] + "-" + config.cardRates[5]);
     if (sessionStorage.getItem(guard)) return;
-    sessionStorage.setItem(guard, "1");
-    location.reload();
+    sessionStorage.setItem(guard, "1"); location.reload();
   } catch {}
 }
 function xmasEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -776,7 +775,7 @@ async function injectXmasGachaGm(panel) {
       acc.materials[id] = (Number(acc.materials[id]) || 0) + n;
       localStorage.setItem("ro-survivors.gm-backup.v1", JSON.stringify({ at: new Date().toISOString(), account: localStorage.getItem(accountKey), characters: localStorage.getItem(charactersKey) }));
       localStorage.setItem(accountKey, JSON.stringify(acc));
-      alert("已發放，重新載入套用。"); location.reload();
+      alert("已發放，重新載入套用。"); markGmResume(); location.reload();
     } catch (e) { alert("發放失敗：" + e.message); }
   };
   allBtn.onclick = async () => {
@@ -853,14 +852,14 @@ async function injectXmasGachaGm(panel) {
     } catch (e) { status.textContent = "雲端保存失敗（" + e.message + "），僅保存本機。"; }
     mod.saveXmasGachaConfigLocal(clean);
     status.textContent = label + (cloudOk ? "已保存到雲端，重新載入套用…" : "僅保存本機，重新載入套用…");
-    location.reload();
+    markGmResume(); location.reload();
   };
   saveBtn.onclick = () => { status.textContent = "保存中…"; saveConfig(readForm(), "轉蛋設定"); };
   resetBtn.onclick = () => { status.textContent = "還原中…"; saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
   const btnRow = xmasEl("div", "row"); btnRow.append(saveBtn, resetBtn);
   wrap.append(btnRow);
   const anchor = [...panel.children].find((c) => c.querySelector && c.querySelector("b") && c.querySelector("b").textContent.includes("扭蛋"));
-  panel.append(wrap);
+  const gmBox = panel.firstElementChild || panel; const applySec = [...gmBox.children].find((c) => c.firstElementChild?.tagName === "B" && c.firstElementChild.textContent.trim() === "套用"); if (applySec) gmBox.insertBefore(wrap, applySec); else gmBox.append(wrap); gmBox.scrollTop = 0;
   /* panel.append above */
   try {
     const { config } = await xmasFetchCloudConfig();
