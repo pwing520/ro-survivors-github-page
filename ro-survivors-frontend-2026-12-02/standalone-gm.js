@@ -873,7 +873,7 @@ const xmasGmObserver = new MutationObserver(() => {
 });
 xmasGmObserver.observe(document.documentElement, { childList: true, subtree: true });
 xmasSyncCloudConfig();
-function gmSyncBar(box){const t=box.querySelector("#gmBarText");if(!t)return;const p=[...box.querySelectorAll("div")].find(d=>/^(待套用|尚無待套用)/.test(d.textContent));t.textContent=p?p.textContent:"還沒改任何東西";}
+function gmSyncBar(box){const t=box.querySelector("#gmBarText");if(!t)return;const p=[...box.querySelectorAll("div")].find(d=>!d.closest("#gmApplyBar")&&/^(待套用|尚無待套用)/.test(d.textContent));t.textContent=p?p.textContent:"還沒改任何東西";}
 function gmSimplifyUi(){
 const btns=[...document.querySelectorAll("button")].filter(b=>["GM","GM選單"].includes(b.textContent.trim()));
 btns.forEach((b,i)=>{if(i>0)b.remove();else b.textContent="GM選單";});
@@ -884,13 +884,13 @@ if(box.querySelector("#gmApplyBar")){gmSyncBar(box);return;}
 const bar=document.createElement("div");bar.id="gmApplyBar";bar.style.cssText="position:sticky;top:0;z-index:5;background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0;display:flex;gap:8px;align-items:center";
 const txt=document.createElement("span");txt.id="gmBarText";txt.style.cssText="flex:1;font-size:13px";txt.textContent="還沒改任何東西";
 const btn=document.createElement("button");btn.textContent="✅ 套用修改";btn.style.cssText="background:#22c55e;color:#052e16;font-weight:bold;padding:8px 14px;border-radius:6px";
-btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>x.textContent.includes("套用（自動備份"));if(a)a.click();};
+btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")));if(a)a.click();};
 bar.append(txt,btn);
 const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，會自動回來並顯示成功。";
 box.insertBefore(guide,box.children[1]||null);box.insertBefore(bar,guide.nextSibling);
 try{const applied=sessionStorage.getItem("ro-survivors.gm-applied");if(applied){const ok=document.createElement("div");ok.style.cssText="background:#052e16;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0";ok.textContent="✅ 已套用成功："+applied;sessionStorage.removeItem("ro-survivors.gm-applied");box.insertBefore(ok,guide);}}catch{}
-const applyBtn=[...box.querySelectorAll("button")].find(x=>x.textContent.includes("套用（自動備份"));
-if(applyBtn&&!applyBtn.dataset.gmHook){applyBtn.dataset.gmHook="1";applyBtn.addEventListener("click",()=>{const p=[...box.querySelectorAll("div")].find(d=>d.textContent.startsWith("待套用"));try{if(p)sessionStorage.setItem("ro-survivors.gm-applied",p.textContent.replace(/^待套用：?/,""));}catch{}},true);}
+const applyBtn=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")));
+if(applyBtn&&!applyBtn.dataset.gmHook){applyBtn.dataset.gmHook="1";applyBtn.addEventListener("click",()=>{const p=[...box.querySelectorAll("div")].find(d=>!d.closest("#gmApplyBar")&&d.textContent.startsWith("待套用"));try{if(p)sessionStorage.setItem("ro-survivors.gm-applied",p.textContent.replace(/^待套用：?/,""));}catch{}},true);}
 gmSyncBar(box);
 }
 setInterval(gmSimplifyUi,800);gmSimplifyUi();
