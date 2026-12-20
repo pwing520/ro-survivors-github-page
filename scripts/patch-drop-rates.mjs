@@ -100,13 +100,13 @@ function patchMainBundle(text) {
   // keep the original single visual, since the server credits those balls.
   text = replaceOnce(
     text,
-    /seasonBall\(enemy\)\{\n  if\(!this\.script\.season\)return;\n  const ball=sR\[enemy\.def\.id\];\n  if\(ball===undefined\|\|enemy\.def\.group&&this\.bosses\.some\(b=>b!==enemy&&!b\.dead&&b\.def\.group===enemy\.def\.group\)\)return;\n  if\(this\.localStageLoot&&!\(this\.standaloneParty&&this\.coop\?\.replica&&this\.partyFestivalSynced\)\)this\.runBalls\.push\(ball\);\n  this\.dropPickup\("ball",enemy\.x,enemy\.y\+10,ball\);\n\}/g,
+    /seasonBall\(enemy\)\{[\s\S]*?const ball=sR\[enemy\.def\.id\];\s*if\(ball===undefined\|\|enemy\.def\.group&&this\.bosses\.some\(b=>b!==enemy&&!b\.dead&&b\.def\.group===enemy\.def\.group\)\)return;\s*if\(this\.localStageLoot&&!\(this\.standaloneParty&&this\.coop\?\.replica&&this\.partyFestivalSnynced\)\)\{[\s\S]*?this\.runBalls\.push\(ball\);\n[\s\S]*?this.dropPickup\("ball",enemy\.x,enemy\.y\+10,ball\);\s*\}/g,
     'seasonBall(enemy){\n' +
     '  if(!this.script.season)return;\n' +
     '  const ball=sR[enemy.def.id];\n' +
     '  if(ball===undefined||enemy.def.group&&this.bosses.some(b=>b!==enemy&&!b.dead&&b.def.group===enemy.def.group))return;\n' +
     '  const count=this.localStageLoot?1+Math.floor(Math.random()*3):1;\n' +
-    '  if(this.localStageLoot&&!(this.standaloneParty&&this.coop?.replica&&this.partyFestivalSynced))for(let i=0;i<count;i++)this.runBalls.push(ball);\n' +
+    '  if(this.localStageLoot&&!(this.standaloneParty&&this.coop?.replica&&this.partyFestivalSynced)){for(let i=0;i<count;i++)this.runBalls.push(ball);if(!this.standaloneParty)checkpointImportantRun(this);}\n' +
     '  for(let i=0;i<count;i++)this.dropPickup("ball",enemy.x+(i-(count-1)/2)*18,enemy.y+10,ball);\n' +
     '}',
     "festival balls random 1-3 seasonBall()");
