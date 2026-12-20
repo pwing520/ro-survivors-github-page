@@ -1,5 +1,5 @@
 // 薑餅城雪夜祭轉蛋設定（GM 面板可改）。
-// 預設值 = 上游 v2.3.0 原設定；GM 保存後寫入 localStorage，
+// 預設值 = 上游 v2.4.0 原設定；GM 保存後寫入 localStorage，
 // 並經雲端 grants 同步給其他玩家（見 standalone-gm.js）。
 // 本模組在 standalone-xmas.js / standalone-xmas-cards.js 載入時同步讀取，
 // 因此獎池與機率在開球前就已套用。
