@@ -105,7 +105,7 @@ function patchMainBundle(text) {
     '  if(!this.script.season)return;\n' +
     '  const ball=sR[enemy.def.id];\n' +
     '  if(ball===undefined||enemy.def.group&&this.bosses.some(b=>b!==enemy&&!b.dead&&b.def.group===enemy.def.group))return;\n' +
-    '  const count=this.localStageLoot?1+Math.floor(Math.random()*3):1;\n' +
+    '  const count = this.localStageLoot ? 1 + Math.floor(Math.random() * 3) : 1;\n' +
     '  if(this.localStageLoot&&!(this.standaloneParty&&this.coop?.replica&&this.partyFestivalSynced)){for(let i=0;i<count;i++)this.runBalls.push(ball);if(!this.standaloneParty)checkpointImportantRun(this);}\n' +
     '  for(let i=0;i<count;i++)this.dropPickup("ball",enemy.x+(i-(count-1)/2)*18,enemy.y+10,ball);\n' +
     '}',
