@@ -5,7 +5,7 @@ import { XMAS_GACHA_DEFAULT, sanitizeXmasGachaConfig } from "../ro-survivors-fro
 import { XMAS_COSMETICS, XMAS_STOCKING } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
 import { XMAS_BALL_CARDS, XMAS_BALL_CARD_RATES } from "../ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js";
 
-test("GM gacha config defaults match upstream v2.3.0", () => {
+test("GM gacha config defaults match upstream v2.4.0", () => {
   assert.equal(XMAS_COSMETICS.length, 28);
   assert.deepEqual(XMAS_BALL_CARDS[3], [4109, 4417, 4415, 4243, 95101, 95102]);
   assert.deepEqual({ ...XMAS_BALL_CARD_RATES }, { 3: 0.01, 4: 0.02, 5: 0.02 });
@@ -31,5 +31,5 @@ test("hidden boss Garm chance is 20% and boss ball mapping covers Xmas bosses", 
 
 test("festival boss ball drop count patch is random 1-3", async () => {
   const patch = await readFile(new URL("../scripts/patch-drop-rates.mjs", import.meta.url), "utf8");
-  assert.match(patch, /count = 1 \+ Math\.floor\(Math\.random\(\) \* 3\)/);
+  assert.match(patch, /count = this\.localStageLoot \? 1 \+ Math\.floor\(Math\.random\(\) \* 3\) : 1/);
 });
