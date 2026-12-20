@@ -80,7 +80,7 @@ async function init() {
       const claimed = new Set((claims ?? []).map(row => row.grant_id));
       const account = readAccount();
       for (const id of account.claimedGrants ?? []) claimed.add(id);
-      const pending = grants.filter(grant => !claimed.has(grant.id) && (!grant.payload?.targetEmail || String(grant.payload.targetEmail).trim().toLowerCas);
+      const pending = grants.filter(g => !claimed.has(g.id) && (!g.payload?.targetEmail || g.payload.targetEmail === user.email));
       if (!pending.length) return;
 
       const received = [];
