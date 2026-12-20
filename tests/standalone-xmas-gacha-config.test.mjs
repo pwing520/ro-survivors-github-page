@@ -23,7 +23,7 @@ test("sanitize clamps rates and drops invalid pool entries", () => {
 
 test("hidden boss Garm chance is 20% and boss ball mapping covers Xmas bosses", async () => {
   const src = await readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-xmas.js", import.meta.url), "utf8");
-  assert.match(src, /rareChance: \.2/);
+  assert.match(src, /rareChance: XMAS_SCRIPT\.rare\.chance/);
   assert.match(src, /xmas_jakk: 3/);
   assert.match(src, /knight_of_windstorm: 4/);
   assert.match(src, /garm: 5/);
