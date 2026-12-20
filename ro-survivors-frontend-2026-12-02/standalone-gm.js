@@ -31,18 +31,18 @@ const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
 
 // 素材（礦石）id，來自 bundle 的精煉礦石表；後三個是其他素材 id（名稱未知，顯示 id）
 const MATERIALS = [
-  [1010, "Phracon（精煉 +1~+4）"],
-  [1011, "Emveretarcon（精煉 +5~+7）"],
-  [984, "神之金屬 Oridecon（武器 +8~+10）"],
-  [985, "鋁 Elunium（防具 +8~+10）"],
-  [7620, "濃縮神之金屬（鐵匠已不用）"],
-  [7619, "濃縮鋁（鐵匠已不用）"],
-  [22682, "素材 22682"],
-  [6481, "素材 6481"],
-  [11723, "素材 11723"],
+  [1010, "1010 Phracon（精煉 +1~+4）"],
+  [1011, "1011 Emveretarcon（精煉 +5~+7）"],
+  [984, "984 神之金屬 Oridecon（武器 +8~+10）"],
+  [985, "985 鋁 Elunium（防具 +8~+10）"],
+  [7620, "7620 濃縮神之金屬（鐵匠已不用）"],
+  [7619, "7619 濃縮鋁（鐵匠已不用）"],
+  [22682, "22682 未命名素材（名稱待查）"],
+  [6481, "6481 未命名素材（名稱待查）"],
+  [11723, "11723 未命名素材（名稱待查）"],
 ];
 // 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
-const CARDS = [4003, 4007, 4085, 4143, 4144];
+const CARDS = [[4003, "4003 未命名卡片（名稱待查）"], [4007, "4007 未命名卡片（名稱待查）"], [4085, "4085 未命名卡片（名稱待查）"], [4143, "4143 未命名卡片（名稱待查）"], [4144, "4144 未命名卡片（名稱待查）"]];
 
 const readJSON = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -240,18 +240,18 @@ function openPanel(gearIds) {
   }
   const materialQty = numInput(99);
   const materialCustom = numInput("", 90);
-  materialCustom.placeholder = "自訂 id";
+  materialCustom.placeholder = "自訂編號（名稱待查）";
   row(materials, materialSelect, el("span", "×"), materialQty, actionButton("發放", () => {
     const qty = amount(materialQty); if (!qty) return;
     const id = materialSelect.value;
     addToMap(account.materials, id, qty);
-    stage(`素材 ${id} +${qty}（→ ${account.materials[id]}）`);
+    stage(`${MATERIALS.find(([mid]) => String(mid) === String(id))?.[1] ?? `${id} 未命名素材`} +${qty}（→ ${account.materials[id]}）`);
   }));
   row(materials, el("span", "自訂素材 id"), materialCustom, actionButton("發放自訂", () => {
     const qty = amount(materialQty); const id = amount(materialCustom);
     if (!qty || !id) return;
     addToMap(account.materials, id, qty);
-    stage(`素材 ${id} +${qty}（→ ${account.materials[id]}）`);
+    stage(`${MATERIALS.find(([mid]) => String(mid) === String(id))?.[1] ?? `${id} 未命名素材`} +${qty}（→ ${account.materials[id]}）`);
   }));
   row(materials, actionButton("一鍵：全部素材 +999、Kafra +100000", () => {
     for (const [id] of MATERIALS) addToMap(account.materials, id, 999);
@@ -262,37 +262,37 @@ function openPanel(gearIds) {
   // 卡片
   const cards = section("卡片");
   const cardSelect = el("select");
-  for (const id of CARDS) {
-    const option = el("option", `卡片 ${id}（目前 ${account.cards[id] ?? 0}）`);
+  for (const [id, name] of CARDS) {
+    const option = el("option", `${name}（目前 ${account.cards[id] ?? 0}）`);
     option.value = id;
     cardSelect.append(option);
   }
   const cardQty = numInput(1);
   const cardCustom = numInput("", 90);
-  cardCustom.placeholder = "自訂 id";
+  cardCustom.placeholder = "自訂編號（名稱待查）";
   row(cards, cardSelect, el("span", "×"), cardQty, actionButton("發放", () => {
     const qty = amount(cardQty); if (!qty) return;
     const id = cardSelect.value;
     addToMap(account.cards, id, qty);
-    stage(`卡片 ${id} +${qty}（→ ${account.cards[id]}）`);
+    stage(`${CARDS.find(([cid]) => String(cid) === String(id))?.[1] ?? `${id} 未命名卡片`} +${qty}（→ ${account.cards[id]}）`);
   }));
   row(cards, el("span", "自訂卡片 id"), cardCustom, actionButton("發放自訂", () => {
     const qty = amount(cardQty); const id = amount(cardCustom);
     if (!qty || !id) return;
     addToMap(account.cards, id, qty);
-    stage(`卡片 ${id} +${qty}（→ ${account.cards[id]}）`);
+    stage(`${CARDS.find(([cid]) => String(cid) === String(id))?.[1] ?? `${id} 未命名卡片`} +${qty}（→ ${account.cards[id]}）`);
   }));
 
   // 裝備 / 道具
   const gear = section("裝備（進帳號倉庫）");
   const gearSelect = el("select");
   for (const id of gearIds) {
-    const option = el("option", `裝備 ${id}`);
+    const option = el("option", `${id} 未命名裝備（名稱待查）`);
     option.value = id;
     gearSelect.append(option);
   }
   const gearCustom = numInput("", 90);
-  gearCustom.placeholder = "自訂 id";
+  gearCustom.placeholder = "自訂編號（名稱待查）";
   const gearQuality = numInput(0, 60);
   const gearTier = numInput(1, 60);
   const giveGear = id => {
@@ -306,7 +306,7 @@ function openPanel(gearIds) {
       cards: [],
       isNew: true,
     });
-    stage(`裝備 ${id} ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
+    stage(`${id} 未命名裝備 ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
   };
   row(gear, gearSelect, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
     actionButton("發放", () => giveGear(Number(gearSelect.value))));
@@ -385,14 +385,14 @@ function openPanel(gearIds) {
   }
   const grantMaterialQty = numInput(0);
   const grantCardSelect = el("select");
-  for (const id of CARDS) {
-    const option = el("option", `卡片 ${id}`);
+  for (const [id, name] of CARDS) {
+    const option = el("option", name);
     option.value = id;
     grantCardSelect.append(option);
   }
   const grantCardQty = numInput(0);
   const grantGearSelect = el("select");
-  for (const id of gearIds) { const o = el("option", `裝備 ${id}`); o.value = id; grantGearSelect.append(o); }
+  for (const id of gearIds) { const o = el("option", `${id} 未命名裝備（名稱待查）`); o.value = id; grantGearSelect.append(o); }
   const grantGearQty = numInput(0);
   const grantGearQuality = numInput(4, 60);
   const grantGearTier = numInput(1, 60);
@@ -623,12 +623,12 @@ function openPanel(gearIds) {
 
 init().catch(error => console.error("GM panel init", error));
 // 轉蛋/扭蛋發放 + 面板搜尋（追加注入，不改既有分區與套用流程；面板僅管理員可開）：
-// 白蛇扭蛋球 25764、節慶扭蛋球 25761（account.materials 道具，id 來自遊戲素材表）。
-const GACHA_BALLS = [[25764, "白蛇扭蛋球（白素貞）"], [25761, "節慶扭蛋球"]];
+// 薑餅城雪夜祭：12355 聖誕節禮物、22685 冰暴騎士的禮物、7036 卡崙之牙、7219 許願襪與三種碎片（account.materials 道具）。
+const GACHA_BALLS = [[12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"]];
 function gachaSelect() {
   const select = el("select");
   for (const [id, name] of GACHA_BALLS) {
-    const option = el("option", `${name}（${id}）`);
+    const option = el("option", name);
     option.value = id;
     select.append(option);
   }
@@ -653,7 +653,7 @@ function injectGmExtras(overlay) {
   const sections = () => [...box.querySelectorAll(":scope > div")].filter((d) => d.firstElementChild?.tagName === "B");
   const gmSearch = el("input");
   gmSearch.type = "search";
-  gmSearch.placeholder = "搜尋分區：白蛇、扭蛋、卡片、裝備、稱號…";
+  gmSearch.placeholder = "搜尋分區：聖誕、許願襪、12355、扭蛋、卡片、裝備、稱號…";
   gmSearch.style.cssText = "width:100%;padding:8px;border-radius:8px;border:1px solid #555;background:#1c1c22;color:#fff;margin-top:8px";
   gmSearch.addEventListener("input", () => {
     const q = gmSearch.value.trim();
@@ -706,15 +706,15 @@ new MutationObserver(() => injectGmExtras(document.getElementById("gm-panel"))).
 // （active=false，不會被全服發放領取），其他玩家開啟遊戲時同步到本機後
 // 自動重新載入一次套用。雲端讀不到時退回本機保存值，再退回上游預設。
 const XMAS_GM_ITEMS = [
-  [12355, "🎁 聖誕節禮物（薑餅城扭蛋球）"],
-  [22685, "🎁 冰暴騎士的禮物（扭蛋球）"],
-  [7036, "🎁 卡崙之牙（扭蛋球）"],
-  [7219, "🧦 許願襪"],
-  [6098, "❄️ 雪的結晶（聖誕節禮物碎片）"],
-  [12812, "❄️ 冰霜碎片（冰暴騎士碎片）"],
-  [6256, "❄️ 碎冰塊（卡崙之牙碎片）"],
+  [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"],
+  [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"],
+  [7036, "7036 🎁 卡崙之牙（扭蛋球）"],
+  [7219, "7219 🧦 許願襪"],
+  [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"],
+  [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"],
+  [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"],
 ];
-const XMAS_BALL_LABEL = { 3: "🎁 聖誕節禮物", 4: "🎁 冰暴騎士的禮物", 5: "🎁 卡崙之牙" };
+const XMAS_BALL_LABEL = { 3: "12355 🎁 聖誕節禮物", 4: "22685 🎁 冰暴騎士的禮物", 5: "7036 🎁 卡崙之牙" };
 async function xmasCfgModule() { return import("./standalone-xmas-gacha-config.js"); }
 async function xmasFetchCloudConfig() {
   const mod = await xmasCfgModule();
@@ -759,7 +759,7 @@ async function injectXmasGachaGm(panel) {
     const q = search.value.trim().toLowerCase(); itemSel.innerHTML = "";
     for (const [id, name] of XMAS_GM_ITEMS) {
       if (q && !(name.toLowerCase().includes(q) || String(id).includes(q))) continue;
-      const o = xmasEl("option", null, name + "（" + id + "）"); o.value = String(id); itemSel.append(o);
+      const o = xmasEl("option", null, name); o.value = String(id); itemSel.append(o);
     }
     if (!itemSel.options.length) { const o = xmasEl("option", null, "（查無道具）"); o.value = ""; itemSel.append(o); }
   };
