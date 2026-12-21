@@ -655,8 +655,8 @@ function gmExtraButton(text, fn) {
 function gmEnhance(box){
  if(box.dataset.gmEnhanced)return; box.dataset.gmEnhanced="1";
  const st=el("style"); st.textContent=".gm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.gm-tab{padding:7px 12px;border-radius:999px;border:1px solid #8a6d2f;background:#241a3d;color:#ffe9a8;cursor:pointer;font-weight:700}.gm-tab.on{background:linear-gradient(180deg,#ffd76a,#c9962e);color:#2c1a00}.gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}.gm-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 5px;border-radius:12px;border:1px solid #5b4a8a;background:linear-gradient(180deg,#2e2150,#1a1230);color:#fff;cursor:pointer;text-align:center}.gm-tile:hover{border-color:#ffd76a}.gm-tile.sel{outline:2px solid #7dff8a}.gm-tile img{width:36px;height:36px;image-rendering:pixelated}.gm-tile b{font-size:12px;line-height:1.25}.gm-tile span{font-size:11px;color:#ffd76a}.gm-picker{border:2px solid #8a6d2f;border-radius:16px;padding:12px;margin:10px 0;background:radial-gradient(circle at top,#3a2a63,#17102a)}"; document.head.append(st);
- const secs=[...box.querySelectorAll(":scope > div")].filter(d=>d.id==="gmXmasGacha"||d.firstElementChild?.tagName==="B"||d.firstElementChild?.tagName==="H3");
- const catOf=s=>{const t=(s.firstElementChild?.textContent||""); if(/聖誕|薑餅/.test(t))return"🎄聖誕專區"; if(/全服/.test(t))return"🌍全服發放"; if(/玩家|指定|管理/.test(t))return"👥玩家管理"; if(/稱號/.test(t))return"🏷️稱號"; if(/貨幣|等級|金幣|經驗|角色/.test(t))return"💰貨幣等級"; if(/轉蛋|扭蛋/.test(t))return"🎰扭蛋"; if(/素材|卡片|裝備|寶石|道具/.test(t))return"🎒道具"; return"✨其他";};
+ const secs=[...box.querySelectorAll(":scope > div")].filter(d=>d.id==="gmXmasGacha"||d.firstElementChild?.tagName==="B"||d.firstElementChild?.tagName==="H3"||d.querySelector(":scope > h3"));
+ const catOf=s=>{const t=(s.querySelector("h3,b")?.textContent||s.firstElementChild?.textContent||""); if(/聖誕|薑餅/.test(t))return"🎄聖誕專區"; if(/全服/.test(t))return"🌍全服發放"; if(/玩家|指定|管理/.test(t))return"👥玩家管理"; if(/稱號/.test(t))return"🏷️稱號"; if(/貨幣|等級|金幣|經驗|角色/.test(t))return"💰貨幣等級"; if(/轉蛋|扭蛋/.test(t))return"🎰扭蛋"; if(/素材|卡片|裝備|寶石|道具/.test(t))return"🎒道具"; return"✨其他";};
  secs.forEach(s=>s.dataset.gmCat=catOf(s));
  const tabs=el("div"); tabs.className="gm-tabs";
  const picker=el("div"); picker.className="gm-picker";
@@ -693,7 +693,7 @@ function injectGmExtras(overlay) {
     for (const s of sections()) { const hit=!q||s.textContent.toLowerCase().includes(q)||(q==="蛇王"&&s.textContent.includes("25764")); s.style.display=hit?"":"none"; s.style.outline=q&&hit?"2px solid #7dff8a":""; if(q&&hit){s.querySelectorAll("select").forEach(sel=>{const o=[...sel.options].find(o=>o.textContent.toLowerCase().includes(q)||(q==="蛇王"&&o.value==="25764")); if(o){sel.value=o.value; sel.dispatchEvent(new Event("change",{bubbles:true}));}});}}
   });
   const first = sections()[0];
-  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent.startsWith("裝備"))?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 7 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按最下方「套用並重新載入」，會自動回角色選擇並重開 GM 面板，不用重新登入`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
+  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent.startsWith("裝備"))?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 9 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按最下方「套用並重新載入」，會自動回角色選擇並重開 GM 面板，不用重新登入`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
   const wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
   wrap.append(el("b", "轉蛋/扭蛋"));
   const select = gachaSelect();
@@ -824,7 +824,7 @@ async function injectXmasGachaGm(panel) {
   };
   const row1 = xmasEl("div", "row"); row1.append(search);
   const row2 = xmasEl("div", "row"); row2.append(itemSel, qty, selfBtn, allBtn);
-  wrap.append(row1, row2, xmasEl("div", "hint", "含扭蛋球、許願襪與三種碎片；發給自己會改本機存檔並重新載入，全服發放走既有 grants。"));
+  wrap.append(row1, row2, xmasEl("div", "hint", "含扭蛋球、許願襪與三種碎片；發給自己即時生效、不重載，全服發放走既有 grants。"));
   // ② 獎池與機率
   wrap.append(xmasEl("h4", null, "② 轉蛋獎池與機率（保存後全服生效）"));
   wrap.append(xmasEl("div", "hint", "造型每行一件：編號 部位（head_top 頭上 / head_mid 頭中 / head_low 頭下 / garb 披肩）。卡片編號以逗號或空白分隔，留空＝該球不出卡。機率填百分比。"));
