@@ -6,6 +6,7 @@
 // payload 格式同全服發放，另加 gearEntries（保留裝備詞綴/插卡的完整條目）：
 // {kafra, dust, zeny, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty},
 // gearEntries:[inventoryEntry...]}
+import { progressStorage } from "./save-storage.js";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const MATERIAL_NAMES = {
@@ -13,7 +14,7 @@ const MATERIAL_NAMES = {
 25761: "節慶扭蛋球", 25764: "白蛇扭蛋球（白素貞）", 7620: "濃縮神之金屬", 7619: "濃縮鋁",
 };
 const readJSON = (key, fallback) => {
-try { return JSON.parse(localStorage.getItem(key))?? fallback;} catch { return fallback;}
+try { return JSON.parse((key === accountKey || key === charactersKey ? progressStorage : localStorage).getItem(key))?? fallback;} catch { return fallback;}
 };
 const isQty = value => Number.isSafeInteger(value) && value > 0 && value <= 1e9;
 const esc = text => String(text?? "").replace(/[&<>"']/g,
@@ -112,7 +113,7 @@ if (gearUids.length) {
 const drop = new Set(gearUids);
 account.inventory = account.inventory.filter(entry =>!drop.has(entry?.uid));
 }
-localStorage.setItem(accountKey, JSON.stringify(account));
+progressStorage.setItem(accountKey, JSON.stringify(account));
 return null;
 }
 
@@ -149,7 +150,7 @@ isNew: true,
 });
 }
 }
-localStorage.setItem(accountKey, JSON.stringify(account));
+progressStorage.setItem(accountKey, JSON.stringify(account));
 }
 
 // ---------- 介面樣式（RO 米白 + 金邊 + 藍色標題，乾淨明亮） ----------
@@ -589,7 +590,7 @@ from_user: user.id, to_user: target.id,
 from_name: myName(), to_name: target.name, offer: payload,
 });
 if (insertError) {
-localStorage.setItem(accountKey, before); // 託管失敗，退回扣除
+progressStorage.setItem(accountKey, before); // 託管失敗，退回扣除
 alert(`送出失敗，物品已退回倉庫：${insertError.message}`);
 event.target.disabled = false;
 return;
@@ -633,7 +634,7 @@ const { data, error} = await client.from("trades")
 .update({ status: "completed", counter, completed_at: new Date().toISOString()})
 .eq("id", trade.id).eq("status", "pending").select("id");
 if (error ||!data?.length) {
-localStorage.setItem(accountKey, before); // 交易已被取消/過期，退回回禮
+progressStorage.setItem(accountKey, before); // 交易已被取消/過期，退回回禮
 alert(`接受失敗，回禮已退回倉庫${error? `：${error.message}`: "（交易已失效）"}`);
 event.target.disabled = false;
 return;
@@ -660,9 +661,9 @@ return;
 applyPayload(payload);
 const account = readJSON(accountKey, {});
 account.claimedTrades = [...new Set([...(account.claimedTrades?? []), trade.id])];
-localStorage.setItem(accountKey, JSON.stringify(account));
+progressStorage.setItem(accountKey, JSON.stringify(account));
 alert(`領取成功！${payloadSummary(payload)}\n按確定後重新載入遊戲。`);
-location.reload();
+await progressStorage.flush(); location.reload();
 }
 
 // ---------- 南門：點玩家角色跳出的選單加「交易」 ----------

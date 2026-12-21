@@ -10,6 +10,7 @@ const charactersOf = save => {
   return Array.isArray(list) ? list : [];
 };
 const charactersKey = "ro-survivors.characters.v1";
+import { progressStorage } from "./save-storage.js";
 const progressKeys = new Set([
   charactersKey,
   "ro-survivors.account.v1",
@@ -47,8 +48,8 @@ function mergeCloudOnlyCharacters(local, cloud) {
 
 function readProgress() {
   const entries = new Map();
-  for (const key of Object.keys(localStorage)) {
-    if (isProgressKey(key)) entries.set(key, localStorage.getItem(key));
+  for (const key of progressStorage.keys()) {
+    if (isProgressKey(key)) entries.set(key, progressStorage.getItem(key));
   }
   return entries;
 }
@@ -131,11 +132,11 @@ function applySave(save) {
   const changed = new Set([...previous.keys(), ...next.keys()]
     .filter(key => previous.get(key) !== next.get(key)));
   try {
-    for (const key of changed) localStorage.removeItem(key);
-    for (const key of changed) if (next.has(key)) localStorage.setItem(key, next.get(key));
+    for (const key of changed) progressStorage.removeItem(key);
+    for (const key of changed) if (next.has(key)) progressStorage.setItem(key, next.get(key));
   } catch (error) {
-    for (const key of changed) localStorage.removeItem(key);
-    for (const key of changed) if (previous.has(key)) localStorage.setItem(key, previous.get(key));
+    for (const key of changed) progressStorage.removeItem(key);
+    for (const key of changed) if (previous.has(key)) progressStorage.setItem(key, previous.get(key));
     throw error;
   }
 }
@@ -304,7 +305,7 @@ async function init() {
         applySave(cloud.data);
         writeMeta({ hash: await hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
         sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
-        location.reload();
+        await progressStorage.flush(); location.reload();
         return false;
       }
       // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
@@ -339,7 +340,7 @@ async function init() {
       backupLocal();
       applySave(cloud.data);
       writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
-      location.reload();
+      await progressStorage.flush(); location.reload();
     } catch (error) {
       console.error("Cloud download", error);
       setStatus("雲端下載失敗");
@@ -405,14 +406,14 @@ async function init() {
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt });
         sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
-        location.reload();
+        await progressStorage.flush(); location.reload();
         return true;
       }
       // 一邊是空存檔時自動讓有資料的一邊勝出，不跳確認、不還原迴圈
       if (isEmptySave(localSave) && !isEmptySave(cloud.data)) {
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt });
-        location.reload();
+        await progressStorage.flush(); location.reload();
         return true;
       }
       if (isEmptySave(cloud.data) && !isEmptySave(localSave)) {
@@ -427,7 +428,7 @@ async function init() {
         if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt });
-        location.reload();
+        await progressStorage.flush(); location.reload();
         return true;
       }
       // 兩邊相對上次同步都沒變、卻彼此不同：上傳時合併保留另一裝置角色的結果
@@ -436,7 +437,7 @@ async function init() {
       if (!isEmptySave(localSave)) backupLocal();
       applySave(cloud.data);
       writeMeta({ hash: cloudHash, cloudUpdatedAt });
-      location.reload();
+      await progressStorage.flush(); location.reload();
       return true;
     }
     // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
@@ -447,7 +448,7 @@ async function init() {
         if (!isEmptySave(localSave)) backupLocal();
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt });
-        location.reload();
+        await progressStorage.flush(); location.reload();
       } else {
         await upload(true, cloud);
       }

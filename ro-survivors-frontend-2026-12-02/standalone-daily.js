@@ -4,6 +4,7 @@
 // 扭蛋數量與第 7 天王卡，寫入 daily_claims（主鍵防重領），前端只套用回傳
 // reward。隨機獎勵在畫面上只寫「？？」，不顯示範圍；王卡只寫「隨機王卡」。
 // 之後想再看簽到頁：找節慶主持人（或卡普拉職員）對話，面板裡有「每日簽到」。
+import { progressStorage } from "./save-storage.js";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 // 每天加 1 件金色傳說裝備（quality 4 / tier 2，伺服器隨機抽一般裝備，
@@ -88,7 +89,7 @@ export function previewRows(reward) {
 }
 
 const readAccount = () => {
-  try { return JSON.parse(localStorage.getItem(accountKey)) ?? {}; } catch { return {}; }
+  try { return JSON.parse(progressStorage.getItem(accountKey)) ?? {}; } catch { return {}; }
 };
 const isQty = value => Number.isSafeInteger(value) && value > 0 && value <= 1e9;
 export function applyReward(account, reward) {
@@ -143,7 +144,7 @@ export function currentCharacter(characters, name) {
 }
 function currentJobGender() {
   try {
-    const characters = JSON.parse(localStorage.getItem(charactersKey)) ?? [];
+    const characters = JSON.parse(progressStorage.getItem(charactersKey)) ?? [];
     const name = document.getElementById("pb-name")?.textContent?.trim();
     const character = currentCharacter(characters, name);
     return {
@@ -252,7 +253,7 @@ async function init() {
         }
         const account = applyReward(readAccount(), result.reward);
         account.claimedDaily = [...new Set([...(account.claimedDaily ?? []), result.claim_date])].slice(-30);
-        localStorage.setItem(accountKey, JSON.stringify(account));
+        progressStorage.setItem(accountKey, JSON.stringify(account));
         lastStatus = { claimedToday: true, streak: result.streak };
         // 揭曉隨機結果，確定後重載讓遊戲讀到新存檔
         overlay.querySelector("#daily-reveal").textContent =
@@ -269,7 +270,7 @@ async function init() {
               qty: entry.qty ?? 1 })).join("");
         claimButton.disabled = false;
         claimButton.textContent = "確定";
-        claimButton.onclick = () => location.reload();
+        claimButton.onclick = async () => { await progressStorage.flush(); location.reload(); };
       } catch (error) {
         console.error("Daily claim", error);
         claimButton.disabled = false;

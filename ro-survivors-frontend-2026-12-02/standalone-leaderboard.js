@@ -2,10 +2,11 @@
 // 排行榜：雲端登入後自動上傳自己最高等角色（等級/Job/戰力估算），公開讀取前 50 名。
 // 上線通知：Supabase Realtime presence channel，朋友登入進遊戲時右下角 toast。
 // leaderboard 表未建時只 console.error，不打擾玩家。SQL 見 docs/gm-grants.sql 追加段。
+import { progressStorage } from "./save-storage.js";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const readJSON = (key, fallback) => {
-try { return JSON.parse(localStorage.getItem(key))?? fallback;} catch { return fallback;}
+try { return JSON.parse((key === accountKey || key === charactersKey ? progressStorage : localStorage).getItem(key))?? fallback;} catch { return fallback;}
 };
 
 function myEntry(user) {

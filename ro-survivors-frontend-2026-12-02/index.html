@@ -38,12 +38,12 @@
       // load after the main game is idle so they never compete with first load.
       (function () {
         var mods = [
-          "./standalone-cloud-save.js",
-          "./standalone-gm.js?v=20261221gm9",
-          "./standalone-grants.js",
-          "./standalone-leaderboard.js",
-          "./standalone-trade.js",
-          "./standalone-daily.js"
+          "./standalone-cloud-save.js?v=20261221idb1",
+          "./standalone-gm.js?v=20261221gm10",
+          "./standalone-grants.js?v=20261221idb1",
+          "./standalone-leaderboard.js?v=20261221idb1",
+          "./standalone-trade.js?v=20261221idb1",
+          "./standalone-daily.js?v=20261221idb1"
         ];
         var started = false;
         function loadForkModules() {
@@ -106,7 +106,7 @@
     <script type="module" src="./standalone-phone.js"></script>
     <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
     <script type="module" src="./standalone-cloud-save.js"></script>
-    <script type="module" src="./standalone-gm.js?v=20261221gm9"></script>
+    <script type="module" src="./standalone-gm.js?v=20261221gm10"></script>
     <script type="module" src="./standalone-grants.js"></script>
     <script type="module" src="./standalone-leaderboard.js"></script>
     <script type="module" src="./standalone-trade.js"></script>
@@ -144,10 +144,10 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/registry.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./save-code-ui.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
@@ -229,9 +229,9 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-gacha-config.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-28cd3f1b858665fd.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-c069968e1c920cc1.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-4cfbfdde8dd9cc53.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-f37ada66db9f5fc6.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-84cc92e3effb07bf.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-da74ef84d125e90c.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
