@@ -20,6 +20,7 @@ async function isGmAdmin() {
     return cachedAdminEmail === GM_ADMIN_EMAIL;
   } catch { return false; }
 }
+import { progressStorage } from "./save-storage.js";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const progressKeys = new Set([
@@ -48,7 +49,7 @@ const CARDS = [[4003, "4003 波利卡片"], [4007, "4007 綠棉蟲卡片"], [408
 const GEAR_NAMES={5038:"小惡魔帽",2299:"獸人頭盔",2256:"山羊頭盔",5013:"兔耳髮圈",2234:"后冠",2311:"毛皮大衣",2353:"奧丁的祝福",2367:"剪裁服裝",2515:"迪塔樂披肩",2507:"棉質襯衫",2418:"迪塔樂長靴",2419:"暗影戰靴",2115:"巴基力亞鋼盾",2614:"智慧項鍊",2678:"耳環",2679:"黑玫瑰",1124:"短劍",1131:"小劍",1138:"鋼鐵之劍",1466:"長槍",1722:"弓",1734:"弩",1504:"斧",1519:"戰斧",1528:"雙刃斧",1222:"古代匕首",1250:"拳刃",1253:"卡塔勒拳刃",1261:"拳刃[2]",1265:"拳刃[3]",1304:"戰斧[4]",1370:"雙刃斧[4]",13301:"手槍",13303:"左輪手槍",13001:"步槍",13156:"獵槍",13160:"散彈槍",1252:"短劍[2]",1254:"短劍[3]",1256:"短劍[4]",1262:"拳刃[4]",1803:"拳套",1805:"拳套[2]",1809:"拳套[3]",1812:"拳套[4]",1813:"拳套[5]",1550:"斧[2]",1553:"斧[3]",1555:"火靈之書",1557:"預言錄",1558:"日記本",1901:"小提琴",1905:"魯特琴",1909:"豎琴",1913:"電子吉他",1950:"鞭子",1954:"鋼鐵鞭子",1958:"幸運鞭子",1964:"秘鞭 眷戀",1217:"雙刃短劍",13006:"黑龍鱗",2322:"絲質外袍",2527:"龍的呼吸"};
 const gearName=id=>GEAR_NAMES[id]?`${id} ${GEAR_NAMES[id]}`:`${id} 未命名裝備（名稱待查）`;
 const readJSON = (key, fallback) => {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  try { return JSON.parse((isProgressKey(key) ? progressStorage : localStorage).getItem(key)) ?? fallback; } catch { return fallback; }
 };
 
 // GM 專屬稱號：遊戲本身沒有稱號/頭銜系統（achievements 只有點數、cosmetics 只有外觀），
@@ -56,7 +57,7 @@ const readJSON = (key, fallback) => {
 let lastAccountRaw = null;
 let lastTitle = "";
 const gmTitle = () => {
-  const raw = localStorage.getItem(accountKey);
+  const raw = progressStorage.getItem(accountKey);
   if (raw === lastAccountRaw) return lastTitle; // 存檔沒變不重複 parse
   lastAccountRaw = raw;
   let title = "";
@@ -103,7 +104,7 @@ function watchTitleBadge() {
 
 function backupLocal() {
   const data = {};
-  for (const key of Object.keys(localStorage)) {
+  for (const key of progressStorage.keys()) {
     if (isProgressKey(key)) data[key] = readJSON(key, null);
   }
   data[charactersKey] ??= [];
@@ -615,9 +616,9 @@ function openPanel(gearIds) {
     if (!pending.length) { alert("還沒有任何變更"); return; }
     /*直接套用，不跳確認框*/
     backupLocal();
-    localStorage.setItem(accountKey, JSON.stringify(account));
+    progressStorage.setItem(accountKey, JSON.stringify(account));
     localStorage.setItem(charactersKey, JSON.stringify(characters));
-    const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:localStorage.getItem(accountKey)}));
+    const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:progressStorage.getItem(accountKey)}));
   });
   applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
   row(footer, applyButton, actionButton("關閉（不套用）", () => overlay.remove()));
@@ -703,7 +704,7 @@ function injectGmExtras(overlay) {
     const account = readJSON(accountKey, {});
     account.materials ??= {};
     account.materials[select.value] = Math.max(0, (account.materials[select.value] ?? 0) + n);
-    localStorage.setItem(accountKey, JSON.stringify(account));
+    progressStorage.setItem(accountKey, JSON.stringify(account));
     window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   })));
   wrap.append(el("div", "全服發放請用下方「全服發放」區的轉蛋列。", "font-size:12px;opacity:.75;margin-top:4px"));
@@ -800,12 +801,12 @@ async function injectXmasGachaGm(panel) {
     if (!id) return;
     if (!confirm("發給自己 " + itemSel.selectedOptions[0].textContent + " ×" + n + "？即時生效，不重載。")) return;
     try {
-      const acc = JSON.parse(localStorage.getItem(accountKey) || "{}");
+      const acc = JSON.parse(progressStorage.getItem(accountKey) || "{}");
       acc.materials = acc.materials || {};
       acc.materials[id] = (Number(acc.materials[id]) || 0) + n;
-      localStorage.setItem("ro-survivors.gm-backup.v1", JSON.stringify({ at: new Date().toISOString(), account: localStorage.getItem(accountKey), characters: localStorage.getItem(charactersKey) }));
-      localStorage.setItem(accountKey, JSON.stringify(acc));
-      alert("✅ 已即時發放，留在選單可繼續加。"); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:localStorage.getItem(accountKey)}));
+      localStorage.setItem("ro-survivors.gm-backup.v1", JSON.stringify({ at: new Date().toISOString(), account: progressStorage.getItem(accountKey), characters: localStorage.getItem(charactersKey) }));
+      progressStorage.setItem(accountKey, JSON.stringify(acc));
+      alert("✅ 已即時發放，留在選單可繼續加。"); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:progressStorage.getItem(accountKey)}));
     } catch (e) { alert("發放失敗：" + e.message); }
   };
   allBtn.onclick = async () => {

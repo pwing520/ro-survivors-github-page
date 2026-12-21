@@ -3,10 +3,11 @@
 // account.claimedGrants（隨雲端存檔同步）、領取後 reload 前先寫入兩者。
 // payload 格式：{kafra, dust, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty},
 //   gear:[{itemId,qty,quality,tier}], title:"稱號"}
+import { progressStorage } from "./save-storage.js";
 const accountKey = "ro-survivors.account.v1";
 
 const readAccount = () => {
-  try { return JSON.parse(localStorage.getItem(accountKey)) ?? {}; } catch { return {}; }
+  try { return JSON.parse(progressStorage.getItem(accountKey)) ?? {}; } catch { return {}; }
 };
 const isQty = value => Number.isSafeInteger(value) && value > 0 && value <= 1e9;
 
@@ -97,9 +98,9 @@ async function init() {
         received.push(`${grant.title || "全服發放"}：${summary.join("、") || "（無內容）"}`);
       }
       if (!received.length) return;
-      localStorage.setItem(accountKey, JSON.stringify(account));
+      progressStorage.setItem(accountKey, JSON.stringify(account));
       alert(`收到全服發放！\n${received.join("\n")}\n按確定後重新載入遊戲。`);
-      location.reload();
+      await progressStorage.flush(); location.reload();
     } catch (error) {
       // grants 表還沒建（42P01/PGRST205）等情況不打擾玩家
       console.error("Grants claim", error);
