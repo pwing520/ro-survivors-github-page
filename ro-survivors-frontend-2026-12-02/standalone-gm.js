@@ -618,7 +618,7 @@ function openPanel(gearIds) {
     backupLocal();
     progressStorage.setItem(accountKey, JSON.stringify(account));
     localStorage.setItem(charactersKey, JSON.stringify(characters));
-    const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:progressStorage.getItem(accountKey)}));
+    const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:progressStorage.getItem(accountKey)}));
   });
   applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
   row(footer, applyButton, actionButton("關閉（不套用）", () => overlay.remove()));
@@ -705,7 +705,7 @@ function injectGmExtras(overlay) {
     account.materials ??= {};
     account.materials[select.value] = Math.max(0, (account.materials[select.value] ?? 0) + n);
     progressStorage.setItem(accountKey, JSON.stringify(account));
-    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   })));
   wrap.append(el("div", "全服發放請用下方「全服發放」區的轉蛋列。", "font-size:12px;opacity:.75;margin-top:4px"));
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
@@ -883,7 +883,7 @@ async function injectXmasGachaGm(panel) {
     } catch (e) { status.textContent = "雲端保存失敗（" + e.message + "），僅保存本機。"; }
     mod.saveXmasGachaConfigLocal(clean);
     status.textContent = label + (cloudOk ? "已保存到雲端，重新載入套用…" : "僅保存本機，重新載入套用…");
-    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   };
   saveBtn.onclick = () => { status.textContent = "保存中…"; saveConfig(readForm(), "轉蛋設定"); };
   resetBtn.onclick = () => { status.textContent = "還原中…"; saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
