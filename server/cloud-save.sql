@@ -9,7 +9,7 @@ create table public.ro_cloud_saves (
     save ->> 'format' = 'ro-survivors-save'
     and save -> 'version' = '1'::jsonb
     and jsonb_typeof(save -> 'data' -> 'ro-survivors.characters.v1') = 'array'
-    and octet_length(save::text) <= 16777216
+    and octet_length(save::text) <= 67108864
   ) is true)
 );
 
