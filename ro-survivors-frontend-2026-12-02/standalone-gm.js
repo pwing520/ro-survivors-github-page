@@ -108,14 +108,11 @@ function backupLocal() {
   }
   data[charactersKey] ??= [];
   const save = { format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data };
-  const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `ro-survivors-backup-${save.exportedAt.replace(/[:.]/g, "-")}.json`;
-  link.hidden = true;
-  document.body.appendChild(link);
-  try { localStorage.setItem("ro-survivors.gm-backup.latest", JSON.stringify(save)); } catch {} link.remove(); URL.revokeObjectURL(url);
+
+  
+  
+  
+  try { localStorage.setItem("ro-survivors.gm-backup.latest", JSON.stringify(save)); } catch {}
 }
 
 const el = (tag, text, style) => {
@@ -128,12 +125,12 @@ const numInput = (value, width = 90) => {
   const input = el("input", null, `width:${width}px`);
   input.type = "number";
   input.value = value;
-  input.min = "0";
+  input.min = "-9999";
   return input;
 };
 const amount = input => {
   const value = Math.floor(Number(input.value));
-  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  return Number.isSafeInteger(value) && value !== 0 ? value : 0;
 };
 
 async function init() {
@@ -663,7 +660,7 @@ function gmEnhance(box){
  picker.innerHTML="<b style='font-size:16px'>🖼️ 圖示選道具（點格子加入待套用，可連續點多件）</b>";
  const prow=el("div"); prow.style.cssText="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap";
  const pq=el("input"); pq.type="search"; pq.placeholder="🔍 搜尋名稱 / ID / 蛇王"; pq.style.cssText="flex:1;min-width:180px;padding:9px;border-radius:10px";
- const qty=el("input"); qty.type="number"; qty.value="1"; qty.min="1"; qty.title="數量"; qty.style.cssText="width:84px;padding:9px;border-radius:10px";
+ const qty=el("input"); qty.type="number"; qty.value="1"; qty.min="-9999"; qty.title="數量"; qty.style.cssText="width:84px;padding:9px;border-radius:10px";
  const toast=el("div","點格子後到上方綠色列按「套用（即時生效）」"); toast.style.cssText="color:#b7ffb7;font-weight:700";
  prow.append(pq,qty); const grid=el("div"); grid.className="gm-grid"; picker.append(prow,grid,toast);
  const seen=new Set(), items=[];
@@ -693,7 +690,7 @@ function injectGmExtras(overlay) {
     for (const s of sections()) { const hit=!q||s.textContent.toLowerCase().includes(q)||(q==="蛇王"&&s.textContent.includes("25764")); s.style.display=hit?"":"none"; s.style.outline=q&&hit?"2px solid #7dff8a":""; if(q&&hit){s.querySelectorAll("select").forEach(sel=>{const o=[...sel.options].find(o=>o.textContent.toLowerCase().includes(q)||(q==="蛇王"&&o.value==="25764")); if(o){sel.value=o.value; sel.dispatchEvent(new Event("change",{bubbles:true}));}});}}
   });
   const first = sections()[0];
-  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent.startsWith("裝備"))?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 9 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按最下方「套用並重新載入」，會自動回角色選擇並重開 GM 面板，不用重新登入`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
+  if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent.startsWith("裝備"))?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 9 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按上方綠色列「套用修改」即時生效，留在選單可連續加，不重載、不重新登入、不跳下載`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
   const wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
   wrap.append(el("b", "轉蛋/扭蛋"));
   const select = gachaSelect();
@@ -701,13 +698,13 @@ function injectGmExtras(overlay) {
   wrap.append(gmExtraRow(el("span", "扭蛋球"), select, qty, gmExtraButton("發給自己", () => {
     const n = amount(qty);
     if (!n) return;
-    if (!confirm(`發給自己 ${select.selectedOptions[0]?.textContent} ×${n}？會先自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）並立即重新載入；面板待套用變更請先套用。`)) return;
+    
     backupLocal();
     const account = readJSON(accountKey, {});
     account.materials ??= {};
-    account.materials[select.value] = (account.materials[select.value] ?? 0) + n;
+    account.materials[select.value] = Math.max(0, (account.materials[select.value] ?? 0) + n);
     localStorage.setItem(accountKey, JSON.stringify(account));
-    markGmResume(); location.reload();
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   })));
   wrap.append(el("div", "全服發放請用下方「全服發放」區的轉蛋列。", "font-size:12px;opacity:.75;margin-top:4px"));
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
@@ -786,7 +783,7 @@ async function injectXmasGachaGm(panel) {
   wrap.append(xmasEl("h4", null, "① 活動道具發放"));
   const search = xmasEl("input", "input"); search.type = "search"; search.placeholder = "搜尋道具名稱或編號（例：許願襪 / 7219）";
   const itemSel = xmasEl("select", "select");
-  const qty = xmasEl("input", "input"); qty.type = "number"; qty.min = "1"; qty.max = "9999"; qty.value = "10";
+  const qty = xmasEl("input", "input"); qty.type = "number"; qty.min = "-9999"; qty.max = "9999"; qty.value = "10";
   const renderItems = () => {
     const q = search.value.trim().toLowerCase(); itemSel.innerHTML = "";
     for (const [id, name] of XMAS_GM_ITEMS) {
@@ -885,7 +882,7 @@ async function injectXmasGachaGm(panel) {
     } catch (e) { status.textContent = "雲端保存失敗（" + e.message + "），僅保存本機。"; }
     mod.saveXmasGachaConfigLocal(clean);
     status.textContent = label + (cloudOk ? "已保存到雲端，重新載入套用…" : "僅保存本機，重新載入套用…");
-    markGmResume(); location.reload();
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   };
   saveBtn.onclick = () => { status.textContent = "保存中…"; saveConfig(readForm(), "轉蛋設定"); };
   resetBtn.onclick = () => { status.textContent = "還原中…"; saveConfig(mod.XMAS_GACHA_DEFAULT, "上游預設"); };
@@ -919,7 +916,7 @@ const txt=document.createElement("span");txt.id="gmBarText";txt.style.cssText="f
 const btn=document.createElement("button");btn.textContent="✅ 套用修改";btn.style.cssText="background:#22c55e;color:#052e16;font-weight:bold;padding:8px 14px;border-radius:6px";
 btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));if(a)a.click();};
 bar.append(txt,btn);
-const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，會自動回來並顯示成功。";
+const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，即時生效並在面板顯示成功，留在選單可繼續加。";
 box.insertBefore(guide,box.children[1]||null);box.insertBefore(bar,guide.nextSibling);
 try{const applied=sessionStorage.getItem("ro-survivors.gm-applied");if(applied){const ok=document.createElement("div");ok.style.cssText="background:#052e16;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0";ok.textContent="✅ 已套用成功："+applied;sessionStorage.removeItem("ro-survivors.gm-applied");box.insertBefore(ok,guide);}}catch{}
 const applyBtn=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));
