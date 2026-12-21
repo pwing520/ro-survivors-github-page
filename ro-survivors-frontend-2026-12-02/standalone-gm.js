@@ -1,5 +1,5 @@
 // GM 面板（發放型）：改 Local Storage 存檔（account.v1 / characters.v1），
-// 套用前自動備份本機存檔 JSON，套用後 reload；雲端存檔會自動同步上雲。
+// 套用前自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）本機存檔 JSON，套用後 reload；雲端存檔會自動同步上雲。
 // 密碼保護只是避免朋友誤開，不是真正的安全機制（存檔本來就在本機）。
 const GM_PASSWORD = "gm520"; // 之後要改密碼改這裡
 const GM_ADMIN_EMAIL = "pwing5230@gmail.com"; // 只有這個 email 雲端登入才能開面板
@@ -701,7 +701,7 @@ function injectGmExtras(overlay) {
   wrap.append(gmExtraRow(el("span", "扭蛋球"), select, qty, gmExtraButton("發給自己", () => {
     const n = amount(qty);
     if (!n) return;
-    if (!confirm(`發給自己 ${select.selectedOptions[0]?.textContent} ×${n}？會先自動備份並立即重新載入；面板待套用變更請先套用。`)) return;
+    if (!confirm(`發給自己 ${select.selectedOptions[0]?.textContent} ×${n}？會先自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）並立即重新載入；面板待套用變更請先套用。`)) return;
     backupLocal();
     const account = readJSON(accountKey, {});
     account.materials ??= {};
@@ -917,12 +917,12 @@ if(box.querySelector("#gmApplyBar")){gmSyncBar(box);return;}
 const bar=document.createElement("div");bar.id="gmApplyBar";bar.style.cssText="position:sticky;top:0;z-index:5;background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0;display:flex;gap:8px;align-items:center";
 const txt=document.createElement("span");txt.id="gmBarText";txt.style.cssText="flex:1;font-size:13px";txt.textContent="還沒改任何東西";
 const btn=document.createElement("button");btn.textContent="✅ 套用修改";btn.style.cssText="background:#22c55e;color:#052e16;font-weight:bold;padding:8px 14px;border-radius:6px";
-btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")));if(a)a.click();};
+btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));if(a)a.click();};
 bar.append(txt,btn);
 const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，會自動回來並顯示成功。";
 box.insertBefore(guide,box.children[1]||null);box.insertBefore(bar,guide.nextSibling);
 try{const applied=sessionStorage.getItem("ro-survivors.gm-applied");if(applied){const ok=document.createElement("div");ok.style.cssText="background:#052e16;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0";ok.textContent="✅ 已套用成功："+applied;sessionStorage.removeItem("ro-survivors.gm-applied");box.insertBefore(ok,guide);}}catch{}
-const applyBtn=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")));
+const applyBtn=[...box.querySelectorAll("button")].find(x=>(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));
 if(applyBtn&&!applyBtn.dataset.gmHook){applyBtn.dataset.gmHook="1";applyBtn.addEventListener("click",()=>{const p=[...box.querySelectorAll("div")].find(d=>!d.closest("#gmApplyBar")&&d.textContent.startsWith("待套用"));try{if(p){const s=p.textContent;sessionStorage.setItem("ro-survivors.gm-applied",s.replace(/^待套用：?/,""));const m=s.match(/稱號 → 【([^】]*)】/);if(m)localStorage.setItem("ro-survivors.gm-title.v1",m[1]);if(s.includes("清除稱號"))localStorage.removeItem("ro-survivors.gm-title.v1");}}catch{}},true);}
 gmSyncBar(box);
 }
