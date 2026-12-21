@@ -37,13 +37,16 @@ const MATERIALS = [
   [985, "985 鋁 Elunium（防具 +8~+10）"],
   [7620, "7620 濃縮神之金屬（鐵匠已不用）"],
   [7619, "7619 濃縮鋁（鐵匠已不用）"],
-  [22682, "22682 未命名素材（名稱待查）"],
-  [6481, "6481 未命名素材（名稱待查）"],
-  [11723, "11723 未命名素材（名稱待查）"], [9148, "9148 🥚 Evil Snake Lord 寵物蛋（蛇王）"], [9149, "9149 🥚 蟻后寵物蛋"], [9150, "9150 🥚 卡崙寶寶寵物蛋"],
+  [22682, "22682 活動企劃書"],
+  [6481, "6481 神聖岩石碎片"],
+  [11723, "11723 影子精煉武器金屬"], [9148, "9148 🥚 Evil Snake Lord 寵物蛋（蛇王）"], [9149, "9149 🥚 蟻后寵物蛋"], [9150, "9150 🥚 卡崙寶寶寵物蛋"],
 ];
 // 已知卡片 id（standalone-content.js 的商店卡片）；其他卡片可用自訂 id 發
-const CARDS = [[4003, "4003 未命名卡片（名稱待查）"], [4007, "4007 未命名卡片（名稱待查）"], [4085, "4085 未命名卡片（名稱待查）"], [4143, "4143 未命名卡片（名稱待查）"], [4144, "4144 未命名卡片（名稱待查）"]];
+const CARDS = [[4003, "4003 波利卡片"], [4007, "4007 綠棉蟲卡片"], [4085, "4085 皮里恩卡片"], [4143, "4143 塔奧群卡卡片"], [4144, "4144 卡崙卡片"]];
 
+
+const GEAR_NAMES={5038:"小惡魔帽",2299:"獸人頭盔",2256:"山羊頭盔",5013:"兔耳髮圈",2234:"后冠",2311:"毛皮大衣",2353:"奧丁的祝福",2367:"剪裁服裝",2515:"迪塔樂披肩",2507:"棉質襯衫",2418:"迪塔樂長靴",2419:"暗影戰靴",2115:"巴基力亞鋼盾",2614:"智慧項鍊",2678:"耳環",2679:"黑玫瑰",1124:"短劍",1131:"小劍",1138:"鋼鐵之劍",1466:"長槍",1722:"弓",1734:"弩",1504:"斧",1519:"戰斧",1528:"雙刃斧",1222:"古代匕首",1250:"拳刃",1253:"卡塔勒拳刃",1261:"拳刃[2]",1265:"拳刃[3]",1304:"戰斧[4]",1370:"雙刃斧[4]",13301:"手槍",13303:"左輪手槍",13001:"步槍",13156:"獵槍",13160:"散彈槍",1252:"短劍[2]",1254:"短劍[3]",1256:"短劍[4]",1262:"拳刃[4]",1803:"拳套",1805:"拳套[2]",1809:"拳套[3]",1812:"拳套[4]",1813:"拳套[5]",1550:"斧[2]",1553:"斧[3]",1555:"火靈之書",1557:"預言錄",1558:"日記本",1901:"小提琴",1905:"魯特琴",1909:"豎琴",1913:"電子吉他",1950:"鞭子",1954:"鋼鐵鞭子",1958:"幸運鞭子",1964:"秘鞭 眷戀",1217:"雙刃短劍",13006:"黑龍鱗",2322:"絲質外袍",2527:"龍的呼吸"};
+const gearName=id=>GEAR_NAMES[id]?`${id} ${GEAR_NAMES[id]}`:`${id} 未命名裝備（名稱待查）`;
 const readJSON = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 };
@@ -112,7 +115,7 @@ function backupLocal() {
   link.download = `ro-survivors-backup-${save.exportedAt.replace(/[:.]/g, "-")}.json`;
   link.hidden = true;
   document.body.appendChild(link);
-  try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+  try { localStorage.setItem("ro-survivors.gm-backup.latest", JSON.stringify(save)); } catch {} link.remove(); URL.revokeObjectURL(url);
 }
 
 const el = (tag, text, style) => {
@@ -144,7 +147,11 @@ async function init() {
   gmButton.className = "ro-btn small";
   gmButton.type = "button";
   gmButton.hidden = true; // 朋友看不到也開不了；管理員 email 登入才顯示
-  actions.append(gmButton);
+  actions?.append(gmButton);
+  const floatBtn=el("button","👑 GM"); floatBtn.id="gm-float-btn"; floatBtn.type="button"; floatBtn.title="GM選單（F9）"; floatBtn.style.cssText="position:fixed;right:14px;bottom:86px;z-index:99998;padding:10px 14px;border-radius:999px;border:2px solid #ffd76a;background:linear-gradient(180deg,#5b3a8a,#2c1a4d);color:#ffe9a8;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer"; floatBtn.hidden=true; document.body.append(floatBtn);
+  const syncFloat=async()=>{floatBtn.hidden=!(await isGmAdmin());}; void syncFloat(); setInterval(syncFloat,5000);
+  floatBtn.onclick=()=>gmButton.click();
+  addEventListener("keydown",e=>{if(e.key==="F9"){e.preventDefault(); if(!floatBtn.hidden) gmButton.click();}});
   const refreshGmVisibility = async () => { gmButton.hidden = !(await isGmAdmin()); };
   void refreshGmVisibility();
   try {
@@ -287,7 +294,7 @@ function openPanel(gearIds) {
   const gear = section("裝備（進帳號倉庫）");
   const gearSelect = el("select");
   for (const id of gearIds) {
-    const option = el("option", `${id} 未命名裝備（名稱待查）`);
+    const option = el("option", gearName(id));
     option.value = id;
     gearSelect.append(option);
   }
@@ -306,7 +313,7 @@ function openPanel(gearIds) {
       cards: [],
       isNew: true,
     });
-    stage(`${id} 未命名裝備 ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
+    stage(`${gearName(id)} ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
   };
   row(gear, gearSelect, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
     actionButton("發放", () => giveGear(Number(gearSelect.value))));
@@ -392,7 +399,7 @@ function openPanel(gearIds) {
   }
   const grantCardQty = numInput(0);
   const grantGearSelect = el("select");
-  for (const id of gearIds) { const o = el("option", `${id} 未命名裝備（名稱待查）`); o.value = id; grantGearSelect.append(o); }
+  for (const id of gearIds) { const o = el("option", gearName(id)); o.value = id; grantGearSelect.append(o); }
   const grantGearQty = numInput(0);
   const grantGearQuality = numInput(4, 60);
   const grantGearTier = numInput(1, 60);
@@ -607,13 +614,13 @@ function openPanel(gearIds) {
   // 套用 / 關閉
   const footer = section("套用");
   footer.append(pendingBox);
-  const applyButton = actionButton("套用（自動備份後重新載入）", () => {
+  const applyButton = actionButton("套用（即時生效）", () => {
     if (!pending.length) { alert("還沒有任何變更"); return; }
     /*直接套用，不跳確認框*/
     backupLocal();
     localStorage.setItem(accountKey, JSON.stringify(account));
     localStorage.setItem(charactersKey, JSON.stringify(characters));
-    markGmResume(); location.reload();
+    const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:localStorage.getItem(accountKey)}));
   });
   applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
   row(footer, applyButton, actionButton("關閉（不套用）", () => overlay.remove()));
@@ -624,7 +631,7 @@ function openPanel(gearIds) {
 init().catch(error => console.error("GM panel init", error));
 // 轉蛋/扭蛋發放 + 面板搜尋（追加注入，不改既有分區與套用流程；面板僅管理員可開）：
 // 薑餅城雪夜祭：12355 聖誕節禮物、22685 冰暴騎士的禮物、7036 卡崙之牙、7219 許願襪與三種碎片（account.materials 道具）。
-const GACHA_BALLS = [[12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"], [25764, "25764 白蛇扭蛋球（白素貞）"], [25761, "25761 節慶扭蛋球"]];
+const GACHA_BALLS = [[25764, "25764 🐍 白蛇扭蛋球（白素貞／蛇王）"], [25761, "25761 🎊 節慶扭蛋球"], [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"]];
 function gachaSelect() {
   const select = el("select");
   for (const [id, name] of GACHA_BALLS) {
@@ -645,6 +652,32 @@ function gmExtraButton(text, fn) {
   button.onclick = fn;
   return button;
 }
+function gmEnhance(box){
+ if(box.dataset.gmEnhanced)return; box.dataset.gmEnhanced="1";
+ const st=el("style"); st.textContent=".gm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.gm-tab{padding:7px 12px;border-radius:999px;border:1px solid #8a6d2f;background:#241a3d;color:#ffe9a8;cursor:pointer;font-weight:700}.gm-tab.on{background:linear-gradient(180deg,#ffd76a,#c9962e);color:#2c1a00}.gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}.gm-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 5px;border-radius:12px;border:1px solid #5b4a8a;background:linear-gradient(180deg,#2e2150,#1a1230);color:#fff;cursor:pointer;text-align:center}.gm-tile:hover{border-color:#ffd76a}.gm-tile.sel{outline:2px solid #7dff8a}.gm-tile img{width:36px;height:36px;image-rendering:pixelated}.gm-tile b{font-size:12px;line-height:1.25}.gm-tile span{font-size:11px;color:#ffd76a}.gm-picker{border:2px solid #8a6d2f;border-radius:16px;padding:12px;margin:10px 0;background:radial-gradient(circle at top,#3a2a63,#17102a)}"; document.head.append(st);
+ const secs=[...box.querySelectorAll(":scope > div")].filter(d=>d.id==="gmXmasGacha"||d.firstElementChild?.tagName==="B"||d.firstElementChild?.tagName==="H3");
+ const catOf=s=>{const t=(s.firstElementChild?.textContent||""); if(/聖誕|薑餅/.test(t))return"🎄聖誕專區"; if(/全服/.test(t))return"🌍全服發放"; if(/玩家|指定|管理/.test(t))return"👥玩家管理"; if(/稱號/.test(t))return"🏷️稱號"; if(/貨幣|等級|金幣|經驗|角色/.test(t))return"💰貨幣等級"; if(/轉蛋|扭蛋/.test(t))return"🎰扭蛋"; if(/素材|卡片|裝備|寶石|道具/.test(t))return"🎒道具"; return"✨其他";};
+ secs.forEach(s=>s.dataset.gmCat=catOf(s));
+ const tabs=el("div"); tabs.className="gm-tabs";
+ const picker=el("div"); picker.className="gm-picker";
+ picker.innerHTML="<b style='font-size:16px'>🖼️ 圖示選道具（點格子加入待套用，可連續點多件）</b>";
+ const prow=el("div"); prow.style.cssText="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap";
+ const pq=el("input"); pq.type="search"; pq.placeholder="🔍 搜尋名稱 / ID / 蛇王"; pq.style.cssText="flex:1;min-width:180px;padding:9px;border-radius:10px";
+ const qty=el("input"); qty.type="number"; qty.value="1"; qty.min="1"; qty.title="數量"; qty.style.cssText="width:84px;padding:9px;border-radius:10px";
+ const toast=el("div","點格子後到上方綠色列按「套用（即時生效）」"); toast.style.cssText="color:#b7ffb7;font-weight:700";
+ prow.append(pq,qty); const grid=el("div"); grid.className="gm-grid"; picker.append(prow,grid,toast);
+ const seen=new Set(), items=[];
+ secs.forEach(s=>{const cat=s.dataset.gmCat; s.querySelectorAll("select").forEach(sel=>{[...sel.options].forEach(o=>{const id=o.value; if(!/^\d+$/.test(id))return; const key=cat+":"+id; if(seen.has(key))return; seen.add(key); items.push({id,label:o.textContent.trim(),cat,sel,sec:s});});});});
+ let curCat="🎒道具";
+ const render=()=>{grid.innerHTML=""; const q=pq.value.trim().toLowerCase(); const list=items.filter(it=>(curCat==="全部"||it.cat===curCat)&&(!q||it.label.toLowerCase().includes(q)||it.id.includes(q)||(q==="蛇王"&&it.id==="25764"))); if(!list.length){grid.textContent="查無道具，換個關鍵字試試";return;} list.slice(0,240).forEach(it=>{const b=el("button"); b.type="button"; b.className="gm-tile"; b.title=it.label; const img=el("img"); img.src=`https://static.divine-pride.net/images/items/item/${it.id}.png`; img.alt=it.label; img.loading="lazy"; img.onerror=()=>{img.replaceWith(el("span","🎁"));}; const nm=it.label.replace(/^\d+\s*/,""); b.append(img,el("b",nm),el("span",`ID ${it.id}`)); b.onclick=()=>{it.sel.value=it.id; it.sel.dispatchEvent(new Event("change",{bubbles:true})); const nums=[...it.sec.querySelectorAll("input[type=number]")]; if(nums[0])nums[0].value=qty.value||"1"; const btn=[...it.sec.querySelectorAll("button")].find(x=>/發放|發給自己|新增|加入/.test(x.textContent)); box.querySelectorAll(".gm-tile.sel").forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); if(btn){btn.click(); toast.textContent=`✅ 已加入：${it.label} ×${qty.value||1}（可繼續點，最後按上方綠色列套用）`;}else toast.textContent=`已選取 ${it.label}，請在下方分區按發放`;}; grid.append(b);});};
+ const cats=["全部",...new Set(secs.map(s=>s.dataset.gmCat))];
+ cats.forEach(c=>{const t=el("button",c); t.type="button"; t.className="gm-tab"+(c===curCat?" on":""); t.onclick=()=>{curCat=c; tabs.querySelectorAll(".gm-tab").forEach(x=>x.classList.toggle("on",x===t)); secs.forEach(s=>s.style.display=(c==="全部"||s.dataset.gmCat===c)?"":"none"); picker.style.display=(c==="🎒道具"||c==="🎰扭蛋"||c==="🎄聖誕專區"||c==="全部")?"":"none"; render(); box.scrollTop=0;}; tabs.append(t);});
+ pq.addEventListener("input",render);
+ const search=box.querySelector("input[type=search]");
+ if(search){search.after(tabs,picker);}else{box.prepend(tabs,picker);}
+ secs.forEach(s=>s.style.display=s.dataset.gmCat===curCat?"":"none");
+ render();
+}
 function injectGmExtras(overlay) {
   if (!overlay || overlay.dataset.gmExtras) return;
   const box = overlay.firstElementChild;
@@ -657,7 +690,7 @@ function injectGmExtras(overlay) {
   gmSearch.style.cssText = "width:100%;padding:8px;border-radius:8px;border:1px solid #555;background:#1c1c22;color:#fff;margin-top:8px";
   gmSearch.addEventListener("input", () => {
     const q = gmSearch.value.trim().toLowerCase();
-    for (const s of sections()) s.style.display = !q || s.textContent.toLowerCase().includes(q) ? "" : "none";
+    for (const s of sections()) { const hit=!q||s.textContent.toLowerCase().includes(q)||(q==="蛇王"&&s.textContent.includes("25764")); s.style.display=hit?"":"none"; s.style.outline=q&&hit?"2px solid #7dff8a":""; if(q&&hit){s.querySelectorAll("select").forEach(sel=>{const o=[...sel.options].find(o=>o.textContent.toLowerCase().includes(q)||(q==="蛇王"&&o.value==="25764")); if(o){sel.value=o.value; sel.dispatchEvent(new Event("change",{bubbles:true}));}});}}
   });
   const first = sections()[0];
   if (first) box.insertBefore(gmSearch, first); else box.append(gmSearch); const gmSummary = el("div", `全部道具都可新增：素材 ${MATERIALS.length} 件 · 轉蛋/扭蛋 ${GACHA_BALLS.length} 件 · 卡片 ${CARDS.length} 件 · 裝備 ${sections().find((s) => s.firstElementChild.textContent.startsWith("裝備"))?.querySelector("select")?.options.length ?? 0} 件 · 聖誕專區 7 件（下方，只是其中一區）；改錢/道具/等級/經驗/稱號後按最下方「套用並重新載入」，會自動回角色選擇並重開 GM 面板，不用重新登入`, "font-size:12px;opacity:.85;margin-top:6px"); box.insertBefore(gmSummary, gmSearch.nextSibling);
@@ -700,13 +733,13 @@ function injectGmExtras(overlay) {
     grants.append(grantStatus); const playerSec = sections().find((s) => s.firstElementChild.textContent.startsWith("玩家管理")); if (playerSec && !playerSec.querySelector("#gmTargetGrant")) { const tg = el("div", null, "margin-top:8px;border-top:1px solid #333;padding-top:8px"); tg.id = "gmTargetGrant"; const tgEmail = document.createElement("input"); tgEmail.type = "email"; tgEmail.placeholder = "指定玩家信箱"; tgEmail.style.cssText = "width:100%;box-sizing:border-box;margin-bottom:6px"; const tgSelect = document.createElement("select"); for (const [id, label] of [...MATERIALS, ...GACHA_BALLS]) { const o = document.createElement("option"); o.value = id; o.textContent = label; tgSelect.append(o); } const tgQty = numInput(1); const tgStatus = el("div", "", "font-size:12px;opacity:.85"); tg.append(el("div", "幫指定玩家改東西（發道具到該玩家帳號，登入後領取）", "font-size:12px;opacity:.85;margin-bottom:6px"), tgEmail, gmExtraRow(el("span", "道具（素材/轉蛋）"), tgSelect, tgQty, gmExtraButton("發給該玩家", async () => { const email = tgEmail.value.trim().toLowerCase(); const n = amount(tgQty); if (!email || !n) { tgStatus.textContent = "請填玩家信箱與數量"; return; } if (!confirm(`發給 ${email}：${tgSelect.selectedOptions[0]?.textContent} ×${n}？`)) return; try { const client = await gmSupabaseClient(); const { error } = await client.from("grants").insert({ title: "GM達令指定發放", payload: { targetEmail: email, materials: { [tgSelect.value]: n } } }); tgStatus.textContent = error ? `發放失敗：${error.message}` : `已發給 ${email}，對方登入後領取。`; } catch (e) { tgStatus.textContent = `發放失敗：${e?.message ?? e}`; } })), tgStatus); playerSec.append(tg); }
   }
 }
-new MutationObserver(() => injectGmExtras(document.getElementById("gm-panel"))).observe(document.body, { childList: true });
+new MutationObserver(() => (()=>{const p=document.getElementById("gm-panel"); injectGmExtras(p); try{gmEnhance(p?.querySelector(":scope > div")||p);}catch(e){console.warn("gmEnhance",e);}})()).observe(document.body, { childList: true });
 // ===== 🎄 薑餅城雪夜祭轉蛋（GM 自訂）=====
 // 活動道具可搜尋發放（自己/全服）；獎池與機率保存到雲端 grants 的設定列
 // （active=false，不會被全服發放領取），其他玩家開啟遊戲時同步到本機後
 // 自動重新載入一次套用。雲端讀不到時退回本機保存值，再退回上游預設。
 const XMAS_GM_ITEMS = [
-  [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"],
+  [25764, "25764 🐍 白蛇扭蛋球（白素貞／蛇王）"], [25761, "25761 🎊 節慶扭蛋球"], [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"],
   [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"],
   [7036, "7036 🎁 卡崙之牙（扭蛋球）"],
   [7219, "7219 🧦 許願襪"],
@@ -768,14 +801,14 @@ async function injectXmasGachaGm(panel) {
   selfBtn.onclick = () => {
     const id = itemSel.value; const n = Math.max(1, Math.min(9999, Math.trunc(Number(qty.value) || 0)));
     if (!id) return;
-    if (!confirm("發給自己 " + itemSel.selectedOptions[0].textContent + " ×" + n + "？套用後會重新載入。")) return;
+    if (!confirm("發給自己 " + itemSel.selectedOptions[0].textContent + " ×" + n + "？即時生效，不重載。")) return;
     try {
       const acc = JSON.parse(localStorage.getItem(accountKey) || "{}");
       acc.materials = acc.materials || {};
       acc.materials[id] = (Number(acc.materials[id]) || 0) + n;
       localStorage.setItem("ro-survivors.gm-backup.v1", JSON.stringify({ at: new Date().toISOString(), account: localStorage.getItem(accountKey), characters: localStorage.getItem(charactersKey) }));
       localStorage.setItem(accountKey, JSON.stringify(acc));
-      alert("已發放，重新載入套用。"); markGmResume(); location.reload();
+      alert("✅ 已即時發放，留在選單可繼續加。"); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:localStorage.getItem(accountKey)}));
     } catch (e) { alert("發放失敗：" + e.message); }
   };
   allBtn.onclick = async () => {
