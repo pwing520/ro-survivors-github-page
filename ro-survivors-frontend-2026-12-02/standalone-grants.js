@@ -11,7 +11,7 @@ const readAccount = () => {
 };
 const isQty = value => Number.isSafeInteger(value) && value > 0 && value <= 1e9;
 
-function applyPayload(account, payload) {
+/* gm15: 全服領取裝備也要 roll 副詞條，格式與遊戲一致 {stat,value} / {stat:"skill",skill,value} */ const rollGrantAffixes = (q, t) => { const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; if (q >= 1) out.push({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 2) out.push({ stat: "crit", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (3 + Math.floor(Math.random() * 5)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: 0.05 * t }); return out; }; function applyPayload(account, payload) {
   const summary = [];
   account.kafra ??= 0;
   account.dust ??= 0;
@@ -41,7 +41,7 @@ function applyPayload(account, payload) {
           itemId,
           quality: Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)),
           tier: Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1)),
-          affixes: [], cards: [], isNew: true,
+          affixes: rollGrantAffixes(Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)), Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1))), cards: [], isNew: true,
         });
       }
       summary.push(`裝備 ${itemId} ×${qty}`);
