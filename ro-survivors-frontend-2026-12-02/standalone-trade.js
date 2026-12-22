@@ -582,7 +582,7 @@ const payload = board.payload();
 if (!payloadRows(payload).length) { alert("先點下方倉庫放至少一件物品"); return;}
 if (!confirm(`跟 ${target.name} 交易：\n我給：${payloadSummary(payload)}\n送出後物品會先從倉庫扣除託管。確定嗎？`)) return;
 event.target.disabled = true;
-const before = localStorage.getItem(accountKey);
+const before = progressStorage.getItem(accountKey);
 const error = deductPayload(payload);
 if (error) { alert(error); event.target.disabled = false; return;}
 const { error: insertError} = await client.from("trades").insert({
@@ -625,7 +625,7 @@ view.foot.querySelector("[data-accept]").onclick = async event => {
 const counter = board.payload();
 if (!confirm(`接受交易？\n我收到：${payloadSummary(trade.offer)}\n我給：${payloadSummary(counter)}`)) return;
 event.target.disabled = true;
-const before = localStorage.getItem(accountKey);
+const before = progressStorage.getItem(accountKey);
 if (payloadRows(counter).length) {
 const error = deductPayload(counter);
 if (error) { alert(error); event.target.disabled = false; return;}
