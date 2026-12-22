@@ -342,8 +342,17 @@ function openPanel(gearIds) {
       option.value = index;
       charSelect.append(option);
     });
-    const levelInput = numInput(99, 70);
-    const jobLevelInput = numInput(50, 70); const expInput = numInput(0, 90); const jobExpInput = numInput(0, 90);
+    const levelInput = numInput(characters[0].level ?? 1, 70);
+    const jobLevelInput = numInput(characters[0].jobLevel ?? 1, 70); const expInput = numInput(characters[0].exp ?? 0, 90); const jobExpInput = numInput(characters[0].jobExp ?? 0, 90);
+    // 切換角色時同步欄位，避免把前一隻的等級/經驗套用到新選的角色
+    charSelect.addEventListener("change", () => {
+      const character = characters[Number(charSelect.value)];
+      if (!character) return;
+      levelInput.value = character.level ?? 1;
+      jobLevelInput.value = character.jobLevel ?? 1;
+      expInput.value = character.exp ?? 0;
+      jobExpInput.value = character.jobExp ?? 0;
+    });
     row(chars, charSelect);
     row(chars, el("span", "基本等級"), levelInput, el("span", "職業等級"), jobLevelInput, el("span", "基本經驗"), expInput, el("span", "職業經驗"), jobExpInput,
       actionButton("設定", () => {
@@ -355,6 +364,8 @@ function openPanel(gearIds) {
         character.jobLevel = jobLevel;
         character.exp = amount(expInput);
         character.jobExp = amount(jobExpInput);
+        const option = charSelect.options[charSelect.selectedIndex];
+        if (option) option.textContent = character.name + "（" + character.job + " Lv" + level + " / Job Lv" + jobLevel + "）";
         stage(`${character.name} 等級 → Lv${level} / Job Lv${jobLevel}（經驗 ${character.exp} / 職業經驗 ${character.jobExp}）`);
       }));
   }
