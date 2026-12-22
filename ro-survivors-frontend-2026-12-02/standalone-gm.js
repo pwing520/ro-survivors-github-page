@@ -105,7 +105,7 @@ function watchTitleBadge() {
 function backupLocal() {
   const data = {};
   for (const key of progressStorage.keys()) {
-    if (isProgressKey(key)) data[key] = readJSON(key, null);
+    if (isProgressKey(key) && key.startsWith(saveKey(""))) data[key] = readJSON(key, null);
   }
   data[charactersKey] ??= [];
   const save = { format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data };
@@ -626,9 +626,9 @@ function openPanel(gearIds) {
   const applyButton = actionButton("套用（即時生效）", async () => {
     if (!pending.length) { alert("還沒有任何變更"); return; }
     /*直接套用，不跳確認框*/
-    backupLocal();
+    try { backupLocal(); } catch {}
     progressStorage.setItem(slotProgressKey(accountKey), JSON.stringify(account));
-    progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters)); await progressStorage.flush?.(); window.dispatchEvent(new StorageEvent("storage", { key: slotProgressKey(charactersKey), newValue: JSON.stringify(characters) })); window.dispatchEvent(new StorageEvent("storage", { key: slotProgressKey(accountKey), newValue: JSON.stringify(account) }));
+    progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters)); await Promise.race([progressStorage.flush?.() ?? Promise.resolve(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => {}); window.dispatchEvent(new StorageEvent("storage", { key: slotProgressKey(charactersKey), newValue: JSON.stringify(characters) })); window.dispatchEvent(new StorageEvent("storage", { key: slotProgressKey(accountKey), newValue: JSON.stringify(account) }));
     const done=pending.splice(0); refreshPending(); pendingBox.textContent=`✅ 已即時套用 ${done.length} 項：${done.join("；")}（留在選單，可繼續加）`; window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied",{detail:{items:done}})); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage",{key:accountKey,newValue:progressStorage.getItem(slotProgressKey(accountKey))}));
   });
   applyButton.style.cssText = "background:#b8860b;color:#fff;font-weight:bold;padding:6px 14px";
@@ -711,7 +711,7 @@ function injectGmExtras(overlay) {
     const n = amount(qty);
     if (!n) return;
     
-    backupLocal();
+    try { backupLocal(); } catch {}
     const account = readJSON(accountKey, {});
     account.materials ??= {};
     account.materials[select.value] = Math.max(0, (account.materials[select.value] ?? 0) + n);
