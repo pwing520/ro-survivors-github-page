@@ -300,7 +300,7 @@ function openPanel(gearIds) {
   gearCustom.placeholder = "自訂編號（名稱待查）";
   const gearQty = numInput(1, 60); /* 圖示選道具把數量寫進本區第一個數字欄，必須是數量欄而非品質欄 gm15 */  const gearQuality = numInput(4, 60);
   const gearTier = numInput(2, 60);
-  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: 2 * t }); if (q >= 3) out.push({ stat: "flee", value: 3 * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: 0.05 * t }); return out; };
+  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: (1 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: ((3 + Math.floor(Math.random() * 5)) * t) / 100 }); return out; };
   const giveGear = id => {
     if (!id) return;
     const q = Math.max(0, Math.min(5, Math.floor(Number(gearQuality.value)) || 0)); const t = Math.max(1, Math.min(3, Math.floor(Number(gearTier.value)) || 1)); const n = Math.max(1, Math.min(50, amount(gearQty) || 1)); for (let i = 0; i < n; i++) account.inventory.push({
@@ -641,7 +641,7 @@ function openPanel(gearIds) {
 init().catch(error => console.error("GM panel init", error));
 // 轉蛋/扭蛋發放 + 面板搜尋（追加注入，不改既有分區與套用流程；面板僅管理員可開）：
 // 薑餅城雪夜祭：12355 聖誕節禮物、22685 冰暴騎士的禮物、7036 卡崙之牙、7219 許願襪與三種碎片（account.materials 道具）。
-const GACHA_BALLS = [[25764, "25764 🐍 白蛇扭蛋球（白素貞／蛇王）"], [25761, "25761 🎊 節慶扭蛋球"], [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"]];
+const GACHA_BALLS = [[25761, "25761 🎊 節慶扭蛋球"], [25764, "25764 🐍 白素貞扭蛋球"], [25759, "25759 🐍 蛇王扭蛋球"], [12355, "12355 🎁 聖誕節禮物（薑餅城扭蛋球）"], [22685, "22685 🎁 冰暴騎士的禮物（扭蛋球）"], [7036, "7036 🎁 卡崙之牙（扭蛋球）"], [7219, "7219 🧦 許願襪"], [6098, "6098 ❄️ 雪的結晶（聖誕節禮物碎片）"], [12812, "12812 ❄️ 冰霜碎片（冰暴騎士碎片）"], [6256, "6256 ❄️ 碎冰塊（卡崙之牙碎片）"]];
 function gachaSelect() {
   const select = el("select");
   for (const [id, name] of GACHA_BALLS) {

@@ -55,7 +55,7 @@ function readProgress() {
 }
 
 function makeSave(entries) {
-  const data = Object.fromEntries([...entries].map(([key, value]) => [key, JSON.parse(value)]));
+  const data = Object.fromEntries([...entries].map(([key, value]) => { try { return [key, JSON.parse(value)]; } catch { return [key, value]; } }));
   data[charactersKey] ??= [];
   return { format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data };
 }
@@ -384,7 +384,7 @@ async function init() {
           }
         }
         if (changed) {
-          localStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+          progressStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
         }
       }
       const entries = readProgress();
@@ -455,7 +455,7 @@ async function init() {
       return true;
     } catch (error) {
       console.error("Cloud reconcile", error);
-      setStatus("雲端同步失敗");
+      setStatus(`雲端同步失敗：${error?.message || error}`);
       return false; // 失敗允許下次登入事件重試
     }
   }
