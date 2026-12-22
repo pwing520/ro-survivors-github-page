@@ -298,8 +298,9 @@ function openPanel(gearIds) {
   }
   const gearCustom = numInput("", 90);
   gearCustom.placeholder = "自訂編號（名稱待查）";
-  const gearQuality = numInput(0, 60);
-  const gearTier = numInput(1, 60);
+  const gearQuality = numInput(4, 60);
+  const gearTier = numInput(2, 60);
+  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: 2 * t }); if (q >= 3) out.push({ stat: "flee", value: 3 * t }); if (q >= 4) out.push({ skill: "basic", value: 0.05 * t }); return out; };
   const giveGear = id => {
     if (!id) return;
     account.inventory.push({
@@ -307,7 +308,7 @@ function openPanel(gearIds) {
       itemId: id,
       quality: Math.max(0, Math.floor(Number(gearQuality.value)) || 0),
       tier: Math.max(1, Math.floor(Number(gearTier.value)) || 1),
-      affixes: [],
+      affixes: rollGmAffixes(Math.max(0, Math.floor(Number(gearQuality.value)) || 0), Math.max(1, Math.floor(Number(gearTier.value)) || 1)),
       cards: [],
       isNew: true,
     });
