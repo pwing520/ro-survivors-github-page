@@ -298,23 +298,23 @@ function openPanel(gearIds) {
   }
   const gearCustom = numInput("", 90);
   gearCustom.placeholder = "自訂編號（名稱待查）";
-  const gearQuality = numInput(4, 60);
+  const gearQty = numInput(1, 60); /* 圖示選道具把數量寫進本區第一個數字欄，必須是數量欄而非品質欄 gm15 */  const gearQuality = numInput(4, 60);
   const gearTier = numInput(2, 60);
-  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: 2 * t }); if (q >= 3) out.push({ stat: "flee", value: 3 * t }); if (q >= 4) out.push({ skill: "basic", value: 0.05 * t }); return out; };
+  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: 2 * t }); if (q >= 3) out.push({ stat: "flee", value: 3 * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: 0.05 * t }); return out; };
   const giveGear = id => {
     if (!id) return;
-    account.inventory.push({
+    const q = Math.max(0, Math.min(5, Math.floor(Number(gearQuality.value)) || 0)); const t = Math.max(1, Math.min(3, Math.floor(Number(gearTier.value)) || 1)); const n = Math.max(1, Math.min(50, amount(gearQty) || 1)); for (let i = 0; i < n; i++) account.inventory.push({
       uid: `gm-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
       itemId: id,
-      quality: Math.max(0, Math.floor(Number(gearQuality.value)) || 0),
-      tier: Math.max(1, Math.floor(Number(gearTier.value)) || 1),
-      affixes: rollGmAffixes(Math.max(0, Math.floor(Number(gearQuality.value)) || 0), Math.max(1, Math.floor(Number(gearTier.value)) || 1)),
+      quality: q,
+      tier: t,
+      affixes: rollGmAffixes(q, t),
       cards: [],
       isNew: true,
     });
-    stage(`${gearName(id)} ×1（quality ${gearQuality.value} / tier ${gearTier.value}）`);
+    stage(`${gearName(id)} ×${n}（quality ${q} / tier ${t}，副詞條 ${(q >= 1) + (q >= 2) + (q >= 3) + (q >= 4)} 條）`);
   };
-  row(gear, gearSelect, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
+  row(gear, gearSelect, el("span", "×"), gearQty, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
     actionButton("發放", () => giveGear(Number(gearSelect.value))));
   row(gear, el("span", "自訂裝備 id"), gearCustom,
     actionButton("發放自訂", () => giveGear(amount(gearCustom))));
@@ -412,7 +412,7 @@ function openPanel(gearIds) {
   for (const id of gearIds) { const o = el("option", gearName(id)); o.value = id; grantGearSelect.append(o); }
   const grantGearQty = numInput(0);
   const grantGearQuality = numInput(4, 60);
-  const grantGearTier = numInput(1, 60);
+  const grantGearTier = numInput(2, 60);
   const grantTitleText = el("input", null, "width:160px");
   grantTitleText.placeholder = "全服稱號（可空）";
   grantTitleText.maxLength = 24;
