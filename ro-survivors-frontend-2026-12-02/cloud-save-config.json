@@ -1,6 +1,6 @@
 {
-  "supabaseUrl": "https://supabase.xaidating.com",
-  "publishableKey": "sb_publishable_GipzhP-6N6as-mxHtWwe29_kuYPg_rf",
+  "supabaseUrl": "https://api.mygo-mujica.com",
+  "publishableKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDI0NjY5LCJleHAiOjE5NTU3MDQ2Njl9.e6MX4BBHiT6ThhiIz_elCZEH3cv0KtVO_1ENCIQWEPw",
   "testApi": {
     "supabaseUrl": "https://api.mygo-mujica.com",
     "publishableKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDI0NjY5LCJleHAiOjE5NTU3MDQ2Njl9.e6MX4BBHiT6ThhiIz_elCZEH3cv0KtVO_1ENCIQWEPw"
