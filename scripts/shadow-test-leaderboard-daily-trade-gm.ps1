@@ -3,9 +3,9 @@
 # Run: powershell -ExecutionPolicy Bypass -File .\scripts\shadow-test-leaderboard-daily-trade-gm.ps1 -Email test@example.com
 # GM separate account: add -GmEmail gm@example.com
 # API key: -ApiKey, $env:SHADOW_API_KEY, $env:SUPABASE_PUBLISHABLE_KEY,
-# or SUPABASE_PUBLISHABLE_KEY/ANON_KEY in C:\ro-shadow\supabase-project\.env
+# or SUPABASE_PUBLISHABLE_KEY/ANON_KEY in D:\ro-shadow\supabase-project\.env
 [CmdletBinding()]
-param([string]$BaseUrl='http://localhost:8000',[string]$ApiKey,[string]$Email,[string]$GmEmail,[string]$EnvFile='C:\ro-shadow\supabase-project\.env',[switch]$SkipDailyClaim,[switch]$AllowRemote)
+param([string]$BaseUrl='http://localhost:8000',[string]$ApiKey,[string]$Email,[string]$GmEmail,[string]$EnvFile='D:\ro-shadow\supabase-project\.env',[switch]$SkipDailyClaim,[switch]$AllowRemote)
 $ErrorActionPreference='Stop'; $BaseUrl=$BaseUrl.TrimEnd('/')
 if(-not $AllowRemote -and $BaseUrl -notmatch '^https?://(localhost|127\.0\.0\.1)(:\d+)?$'){throw "Refusing non-local BaseUrl $BaseUrl (shadow only; -AllowRemote to override)"}
 function Get-ApiKey{
