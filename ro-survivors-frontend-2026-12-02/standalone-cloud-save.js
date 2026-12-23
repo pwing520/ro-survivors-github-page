@@ -10,7 +10,7 @@ const charactersOf = save => {
   return Array.isArray(list) ? list : [];
 };
 const charactersKey = "ro-survivors.characters.v1";
-import { progressStorage } from "./save-storage.js";
+import { progressStorage } from "./save-storage.js"; import { savePrefix } from "./save-slots.js";
 const progressKeys = new Set([
   charactersKey,
   "ro-survivors.account.v1",
@@ -20,7 +20,7 @@ const progressKeys = new Set([
 ]);
 const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
 const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
-const metaKey = "ro-survivors.cloud.v1";
+const metaKey = "ro-survivors.cloud.v1"; const restorePendingKey = "ro-survivors.standalone.restore-pending.v1"; const restoredAfter = clearedAt => { try { const at = Number(localStorage.getItem(restorePendingKey) || 0); const cleared = Date.parse(clearedAt || ""); return at > 0 && (!Number.isFinite(cleared) || at > cleared); } catch { return false; } }; window.addEventListener("ro-local-save-replaced", () => { try { localStorage.setItem(restorePendingKey, String(Date.now())); } catch {} });
 
 // 多裝置多角色：舊裝置上傳時，雲端若有本機沒有的角色（另一裝置新練），
 // 合併保留那些角色（及其 run/stages-seen）再上傳，避免整包覆蓋讓角色消失。
@@ -49,7 +49,7 @@ function mergeCloudOnlyCharacters(local, cloud) {
 function readProgress() {
   const entries = new Map();
   for (const key of progressStorage.keys()) {
-    if (isProgressKey(key)) entries.set(key, progressStorage.getItem(key));
+    const prefix = savePrefix(); const plain = key.startsWith(prefix) ? key.slice(prefix.length) : null; if (plain && isProgressKey(plain)) entries.set(plain, progressStorage.getItem(key));
   }
   return entries;
 }
@@ -132,11 +132,11 @@ function applySave(save) {
   const changed = new Set([...previous.keys(), ...next.keys()]
     .filter(key => previous.get(key) !== next.get(key)));
   try {
-    for (const key of changed) progressStorage.removeItem(key);
-    for (const key of changed) if (next.has(key)) progressStorage.setItem(key, next.get(key));
+    for (const key of changed) progressStorage.removeItem(savePrefix() + key);
+    for (const key of changed) if (next.has(key)) progressStorage.setItem(savePrefix() + key, next.get(key));
   } catch (error) {
-    for (const key of changed) progressStorage.removeItem(key);
-    for (const key of changed) if (previous.has(key)) progressStorage.setItem(key, previous.get(key));
+    for (const key of changed) progressStorage.removeItem(savePrefix() + key);
+    for (const key of changed) if (previous.has(key)) progressStorage.setItem(savePrefix() + key, previous.get(key));
     throw error;
   }
 }
@@ -384,7 +384,7 @@ async function init() {
           }
         }
         if (changed) {
-          progressStorage.setItem("ro-survivors.account.v1", JSON.stringify(account));
+          progressStorage.setItem(savePrefix() + "ro-survivors.account.v1", JSON.stringify(account));
         }
       }
       const entries = readProgress();
@@ -402,7 +402,7 @@ async function init() {
       // GM 清存檔標記（account.gmClearedAt）：雲端被管理員清掉後，本機舊存檔
       // 不准寫回去，強制還原成雲端空存檔。meta 已對上這次清除（還原過了）就放行，
       // 之後的新進度正常上傳、標記自然被覆蓋掉。
-      if (cloudAccount.gmClearedAt && normalizeTime(meta.cloudUpdatedAt) !== cloudUpdatedAt) {
+      if (cloudAccount.gmClearedAt && !restoredAfter(cloudAccount.gmClearedAt) && normalizeTime(meta.cloudUpdatedAt) !== cloudUpdatedAt) {
         applySave(cloud.data);
         writeMeta({ hash: cloudHash, cloudUpdatedAt });
         sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
