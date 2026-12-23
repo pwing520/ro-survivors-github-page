@@ -147,7 +147,7 @@ async function init() {
   gmButton.hidden = true; // 朋友看不到也開不了；管理員 email 登入才顯示
   actions?.append(gmButton);
   const floatBtn=el("button","👑 GM"); floatBtn.id="gm-float-btn"; floatBtn.type="button"; floatBtn.title="GM選單（F9）"; floatBtn.style.cssText="position:fixed;right:14px;bottom:86px;z-index:99998;padding:10px 14px;border-radius:999px;border:2px solid #ffd76a;background:linear-gradient(180deg,#5b3a8a,#2c1a4d);color:#ffe9a8;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer"; floatBtn.hidden=true; if(!document.getElementById("gm-float-btn"))document.body.append(floatBtn);
-  const syncFloat=async()=>{floatBtn.hidden=!(await isGmAdmin());}; void syncFloat(); setInterval(syncFloat,5000);
+  const syncFloat=async()=>{floatBtn.hidden=!(await isGmAdmin());}; void syncFloat(); setInterval(syncFloat,5000); window.addEventListener("ro-cloud-auth-changed", () => { void syncFloat(); void refreshGmVisibility(); });
   floatBtn.onclick=()=>gmButton.click();
   addEventListener("keydown",e=>{if(e.key==="F9"){e.preventDefault(); if(!floatBtn.hidden) gmButton.click();}});
   const refreshGmVisibility = async () => { gmButton.hidden = !(await isGmAdmin()); };

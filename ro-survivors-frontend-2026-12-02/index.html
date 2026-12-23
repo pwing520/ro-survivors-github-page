@@ -38,14 +38,26 @@
       // load after the main game is idle so they never compete with first load.
       (function () {
         var mods = [
-          "./standalone-cloud-save.js?v=20261223cloud1",
-          "./standalone-gm.js?v=20261223gm16",
+          "./standalone-cloud-save.js?v=20261223cloud2",
+          "./standalone-gm.js?v=20261223gm17",
           "./standalone-grants.js?v=20261223gm15",
           "./standalone-leaderboard.js?v=20261221idb1",
           "./standalone-trade.js?v=20261221idb1",
           "./standalone-daily.js?v=20261221idb1"
         ];
         var started = false;
+  // Cloud login must open the Supabase panel, never the official account screen:
+  // intercept before the idle-loaded fork modules arrive, then load them now.
+  document.addEventListener("click", function (event) {
+    var target = event.target.closest && event.target.closest("#sp-cloud, #save-cloud, #sp-login-tab, #sp-register-tab, #pb-register");
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    if (window.__standaloneCloudOpen) { window.__standaloneCloudOpen(); return; }
+    window.__pendingStandaloneCloud = true;
+    loadForkModules();
+  }, true);
         function loadForkModules() {
           if (started) return;
           started = true;

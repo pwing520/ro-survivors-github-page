@@ -582,6 +582,27 @@ async function init() {
     passwordInput.onkeydown = event => { if (event.key === "Enter") signInButton.onclick(); };
   }
   loginButton.onclick = () => user ? openCloudPanel() : openAuthPanel();
+  // Cloud login opens only the Supabase panel; GM also only trusts this login.
+  const openStandaloneCloud = async () => {
+    if (!user) {
+      const { data } = await client.auth.getSession().catch(() => ({ data: {} }));
+      if (data?.session?.user) user = data.session.user;
+    }
+    if (user) openCloudPanel(); else openAuthPanel();
+  };
+  window.__standaloneCloudOpen = openStandaloneCloud;
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest?.("#sp-cloud, #save-cloud, #sp-login-tab, #sp-register-tab, #pb-register");
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    void openStandaloneCloud();
+  }, true);
+  if (window.__pendingStandaloneCloud) {
+    window.__pendingStandaloneCloud = false;
+    void openStandaloneCloud();
+  }
   // 舊魔法連結使用者設定密碼，之後改用 Email+密碼登入，不再需要寄信
   setPasswordButton.onclick = async () => {
     const password = prompt("設定雲端登入密碼（至少 6 碼），之後用 Email+密碼登入：");
@@ -598,6 +619,7 @@ async function init() {
   logoutButton.onclick = async () => { closeCloudPanel(); await client.auth.signOut(); };
 
   client.auth.onAuthStateChange((event, session) => {
+    window.dispatchEvent(new CustomEvent("ro-cloud-auth-changed", { detail: { email: session?.user?.email ?? null } }));
     const nextUser = session?.user ?? null;
     const userChanged = (nextUser?.id ?? null) !== (user?.id ?? null);
     user = nextUser;
