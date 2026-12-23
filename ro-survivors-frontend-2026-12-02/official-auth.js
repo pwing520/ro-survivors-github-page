@@ -1,4 +1,4 @@
-import {officialSite, officialAPI} from "./official-account.js";
+import {officialSite, officialAPI, testAPI, applyAPISelection} from "./official-account.js";
 import {siteSessions} from "./official-session.js";
 import {startPairing, reviewPairing} from "./official-pairing.js";
 import {serveGame} from "./official-game-access.js";
@@ -35,8 +35,8 @@ const permission = {
 
 async function configuration() {
   const response = await fetch("./cloud-save-config.json", {redirect:"error", signal:AbortSignal.timeout(10000)});
-  const config = await response.json();
-  if (!response.ok || config.supabaseUrl !== officialAPI) throw new Error("Wrong game service");
+  const config = applyAPISelection(await response.json());
+  if (!response.ok || ![officialAPI, testAPI].includes(config.supabaseUrl)) throw new Error("Wrong game service");
   return config;
 }
 
