@@ -1,4 +1,4 @@
-import {accountMode, accountQuery, officialSite} from "./official-account.js";
+import {accountMode, applyAPISelection, accountQuery, officialSite} from "./official-account.js";
 import {createWhispers} from "./standalone-whisper-panel.js";
 import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, sameProgress, uploadReceipt} from "./cloud-save-sync.js";
 import {installGuilds} from "./standalone-guilds.js";
@@ -189,7 +189,7 @@ async function loadConfig() {
   try {
     const response = await fetch(configUrl, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) return null;
-    const settings = await response.json();
+    const settings = applyAPISelection(await response.json());
     const {supabaseUrl, publishableKey, emailSender, emailRedirectTo, emailSubject, allowedOrigins, friendsEnabled} = settings;
     const sharedPassword = settings.sharedPassword ?? Boolean(settings.sharedAccountService);
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
