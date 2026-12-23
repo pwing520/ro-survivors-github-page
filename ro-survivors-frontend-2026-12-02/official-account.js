@@ -2,6 +2,7 @@
 // choose the origin of the password form or where the official client sends it.
 export const officialSite = "https://ro.philforge.com";
 export const officialAPI = "https://supabase.xaidating.com";
+
 const directSites = new Set([officialSite, "https://unknown-ai-game.github.io", "https://irons163.github.io"]);
 
 export function accountMode(url, origin, allowedOrigins, local) {
@@ -44,4 +45,19 @@ export function accountQuery(client, owner, operation, value) {
           .eq("revision", value).maybeSingle();
   }
   throw new Error("Unsupported account operation");
+}
+export const testAPI = "https://api.mygo-mujica.com";
+export const testAPIParam = "mygo-mujica-test";
+// Test-only switch: ?api=mygo-mujica-test selects the shadow API above.
+// Any other value (including a URL) keeps the official API, so a link
+// cannot point the password form at an arbitrary origin. The shadow
+// publishable/anon key differs from production and must be filled into
+// cloud-save-config.json testApi.publishableKey before testing; while it
+// is empty this fails closed instead of silently using production.
+export function applyAPISelection(config, search = globalThis.location?.search ?? "") {
+  if (new URLSearchParams(search).get("api") !== testAPIParam) return config;
+  const test = config?.testApi;
+  if (test?.supabaseUrl !== testAPI || typeof test.publishableKey !== "string" || !test.publishableKey)
+    throw new Error("Test API is not configured");
+  return {...config, supabaseUrl: testAPI, publishableKey: test.publishableKey};
 }
