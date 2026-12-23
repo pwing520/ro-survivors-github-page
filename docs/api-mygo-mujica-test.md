@@ -10,12 +10,12 @@ shadow 目前回報 users 4、saves 3。
 - 其他 `api` 值（包括任意 URL）一律忽略、仍走正式 API，避免連結把密碼表單導向任意 origin。
 - 測試 origin 以 GitHub Pages 為準；`allowedOrigins` 已含 `unknown-ai-game.github.io`、`irons163.github.io` 與 `pwing520.github.io`。shadow 端仍需確認 CORS 與 Auth redirect 允許實際使用的 Pages origin。
 
-## 還缺的 key（測試前必做）
+## key（已填入）
 
-shadow 的 anon key 在達令 `.env`，與正式版不同，本分支未取得、未寫入。
-測試前把該 anon／publishable key 填入
+shadow 的 anon key 在達令 `.env`，與正式版不同，已填入本分支。
+該 anon JWT 已填入
 `ro-survivors-frontend-2026-12-02/cloud-save-config.json` 的
-`testApi.publishableKey`（目前為空字串）。
+`testApi.publishableKey`。
 切勿填 service_role／secret key。
 
 key 為空時 `?api=mygo-mujica-test` 會 fail-closed（帳號功能停用），
@@ -27,7 +27,7 @@ key 為空時 `?api=mygo-mujica-test` 會 fail-closed（帳號功能停用），
 - `cloud-save.js`：載入設定時套用參數選擇。
 - `official-auth.js`：授權頁接受正式或測試 API，其餘拒絕。
 - `authorize.html`：CSP `connect-src` 加入 `https://api.mygo-mujica.com` 與 `wss://api.mygo-mujica.com`。
-- `cloud-save-config.json`：`testApi` 佔位（key 待填）與 Pages origin。
+- `cloud-save-config.json`：`testApi`（含 shadow anon key）與 Pages origin。
 
 ## 未切換／注意事項
 
