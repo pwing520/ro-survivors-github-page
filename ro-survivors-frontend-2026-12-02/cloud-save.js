@@ -324,6 +324,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let recovery, verification;
   let retryUploadAt = 0;
   let busy = false;
+  let pendingTab;
   let accountGeneration = 0;
   let splashTab = "guest";
   // One form is shared by the two account tabs and the in-game dialog.
@@ -588,8 +589,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function switchTab(value) {
+    pendingTab = undefined;
     if (dialog.open) return;
-    if (value === "guest" && user) return void run(switchToGuest);
+    if (value === "guest" && user) {
+      if (busy) pendingTab = value;
+      else void run(switchToGuest);
+      return;
+    }
     if (value === splashTab) return;
     const resume = guestMode && value !== "guest" && client && (config.delegated || localStorage.getItem(storageKey));
     setGuestMode(value === "guest");
@@ -605,7 +611,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       recovery = undefined;
     }
     selectSplashTab(value);
-    if (resume) void run(connect);
+    if (resume) {
+      if (busy) pendingTab = value;
+      else void run(connect);
+    }
   }
 
   function resetAccountView() {
@@ -1148,6 +1157,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       enterCharacters();
       render();
       if (urgentPending) flushImportant();
+      const nextTab = pendingTab;
+      pendingTab = undefined;
+      if (nextTab === "guest" || (nextTab && nextTab !== splashTab)) switchTab(nextTab);
+      else if (nextTab && !user) void run(connect);
     }
   }
 
