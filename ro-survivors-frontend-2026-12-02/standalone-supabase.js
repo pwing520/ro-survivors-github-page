@@ -12,9 +12,9 @@ export function getSupabaseClient() {
   clientPromise ??= (async () => {
     let config;
     try {
-      config = await (await fetch("./standalone-cloud-config.json", { cache: "no-store" })).json();
+      config = await (await fetch("./cloud-save-config.json", { cache: "no-store" })).json();
     } catch { return null; }
-    if (!config?.enabled || config.supabaseUrl !== OFFICIAL_API || !config.publishableKey) return null;
+    if (config?.enabled === false || config?.supabaseUrl !== OFFICIAL_API || !config?.publishableKey) return null;
     const { createClient } = await import("./vendor/supabase-client.js");
     return createClient(config.supabaseUrl, config.publishableKey, {
       auth: {

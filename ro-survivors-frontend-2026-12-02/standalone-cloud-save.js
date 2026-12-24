@@ -149,7 +149,7 @@ async function init() {
   }
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
-  const { getSupabaseClient } = await import("./standalone-supabase.js");
+  const { getSupabaseClient } = await import("./standalone-supabase.js?v=20261224supa2");
   const client = await getSupabaseClient();
   if (!client) return;
 

@@ -6,7 +6,7 @@ const GM_ADMIN_EMAIL = "pwing5230@gmail.com"; // 只有這個 email 雲端登入
 // 共用單例 client（見 standalone-supabase.js）：以前每次檢查都新建一個
 // GoTrue client 且不釋放，timer/listener 累積、auth lock 互相等待。
 async function gmSupabaseClient() {
-  const { getSupabaseClient } = await import("./standalone-supabase.js");
+  const { getSupabaseClient } = await import("./standalone-supabase.js?v=20261224supa2");
   return getSupabaseClient();
 }
 let cachedAdminEmail = null; let lastAdminCheckAt = 0; const GM_RESUME_KEY = "ro-survivors.gm-resume.v1"; function markGmResume() { try { sessionStorage.setItem(GM_RESUME_KEY, String(Date.now())); } catch {} } function resumeGmPanelAfterReload() { let at = 0; try { at = Number(sessionStorage.getItem(GM_RESUME_KEY) || 0); if (at) sessionStorage.removeItem(GM_RESUME_KEY); } catch {} if (!at || Date.now() - at > 120000) return; const started = Date.now(); const timer = setInterval(() => { const gmBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("GM")); if (gmBtn) { clearInterval(timer); gmBtn.click(); return; } const startBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("開始遊戲")); if (startBtn) startBtn.click(); if (Date.now() - started > 20000) clearInterval(timer); }, 500); }
