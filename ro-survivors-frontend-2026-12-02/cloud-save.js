@@ -1866,7 +1866,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
             syncState = {key: "syncPending"};
             return;
           }
-          cloudSave = validateForSync(full.save);
+          cloudSave = validateForSync(full.save); if (cloudSave && !(cloudSave.data?.["ro-survivors.characters.v1"]?.length) && local?.data?.["ro-survivors.characters.v1"]?.length) { syncState = {key: "syncPending"}; return; }
           if (!cloudSave) return;
         }
         try {
