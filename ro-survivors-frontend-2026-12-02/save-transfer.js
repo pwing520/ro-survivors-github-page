@@ -1,9 +1,9 @@
-import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js?v=20261224cloud12";
+import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js?v=20261224cloud13";
 import {maxFileBytes} from "./save-code.js";
 import {saveHistory} from "./save-history.js";
-import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js?v=20261224cloud12";
+import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js?v=20261224cloud13";
 
-import {installCloudSave} from "./cloud-save.js?v=20261224cloud12";
+import {installCloudSave} from "./cloud-save.js?v=20261224cloud13";
 import {sameProgress} from "./cloud-save-sync.js";
 
 const format = "ro-survivors-save";

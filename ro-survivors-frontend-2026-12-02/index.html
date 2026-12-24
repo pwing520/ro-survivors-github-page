@@ -38,7 +38,7 @@
       // load after the main game is idle so they never compete with first load.
       (function () {
         window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
-          "./standalone-cloud-save.js?v=20261224cloud12",
+          "./standalone-cloud-save.js?v=20261224cloud13",
           "./standalone-gm.js?v=20261224gm23",
           "./standalone-grants.js?v=20261223gm15",
           "./standalone-leaderboard.js?v=20261221idb1",
@@ -225,7 +225,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js?v=20261224cloud12" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js?v=20261224cloud13" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-abyss-lake.js" />

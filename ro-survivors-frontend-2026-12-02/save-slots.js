@@ -51,15 +51,15 @@ let legacy;
 if (typeof window !== "undefined") {
   try { legacy = bindLegacySlot(localStorage); } catch { /* Storage unavailable. */ }
 }
-export const guestPrefix = legacy ? slotPrefix + "guest:" : "";
+export const guestPrefix = ""; // 單一來源：所有帳號共用同一本機槽位，避免選角讀到空訪客槽
 const activeSlotKey = "ro-survivors.active-slot.v1";
 let activePrefix = guestPrefix;
-try { activePrefix = localStorage.getItem(activeSlotKey) ?? guestPrefix; } catch { /* Storage unavailable. */ }
+activePrefix = "";
 
 export function selectSaveSlot(storageKey, owner) {
   const id = owner ? accountSlot(storageKey, owner) : guestPrefix;
   const inherited = owner && legacy?.id === id;
-  activePrefix = inherited ? "" : id;
+  activePrefix = "";
   try { localStorage.setItem(activeSlotKey, activePrefix); } catch { /* Storage unavailable. */ }
   return {id, previous: inherited ? legacy.base : null};
 }
