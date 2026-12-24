@@ -22,7 +22,7 @@ const normalizeCharacters = save => {
   });
   return changed;
 };
-import { progressStorage } from "./save-storage.js?v=20261224cloud17"; import { savePrefix } from "./save-slots.js?v=20261224cloud17";
+import { progressStorage } from "./save-storage.js?v=20261224fix48"; import { savePrefix } from "./save-slots.js?v=20261224fix48";
 const progressKeys = new Set([
   charactersKey,
   "ro-survivors.account.v1",
