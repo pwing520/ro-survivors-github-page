@@ -346,7 +346,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     retry: () => run(() => synchronize(true)),
     exit: () => run(signOut),
   }) : null;
-  canContinueCloudPlay = () => !user || (navigator.onLine &&
+  canContinueCloudPlay = () => !user || !play || (navigator.onLine &&
     (!play || (play?.valid() && !play.blocked() && !play.transferring())) &&
     (!syncState || syncState.key === "synced" || syncState.key === "syncBusy"));
   playerMailbox = () => {

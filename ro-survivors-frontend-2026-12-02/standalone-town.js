@@ -13,7 +13,7 @@ import { createNativeTownChat } from "./standalone-town-chat.js";
 import { createWhisperIdentity } from "./standalone-town-whisper.js";
 import { createRemoteMotion, createMotionGate } from "./standalone-town-motion.js";
 import { createTownRooms } from "./standalone-town-rooms.js";
-import {watchLocalProfile} from "./cloud-save.js?v=20261224cloud17";
+import {watchLocalProfile} from "./cloud-save.js?v=20261224cloud18";
 import {townFriendService} from "./standalone-friends.js";
 import {guildService, paintGuildBadge} from "./standalone-guilds.js";
 import {connectTownFriends} from "./standalone-town-friends.js";

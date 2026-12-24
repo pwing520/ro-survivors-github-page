@@ -1,4 +1,4 @@
-import {playerMailbox} from "./cloud-save.js?v=20261224cloud17";
+import {playerMailbox} from "./cloud-save.js?v=20261224cloud18";
 
 // Only translate the published admin gift. Keep custom replies, player mail,
 // URLs, reward data and the original message used by the API intact.
