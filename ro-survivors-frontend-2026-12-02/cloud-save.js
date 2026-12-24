@@ -4,7 +4,7 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud9";
 import {progressStorage} from "./save-storage.js";
 
 const minPasswordLength = 8;

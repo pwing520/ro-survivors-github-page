@@ -52,7 +52,7 @@ import { createInventorySkills, skillCatalogue, itemBonuses } from "../standalon
 import { saveKey, sessionSave } from "../save-slots.js";
 import { progressSaved } from "../save-storage.js";
 import { canContinueCloudPlay } from "../cloud-save.js";
-import { installSaveTransfer } from "../save-transfer.js";
+import { installSaveTransfer } from "../save-transfer.js?v=20261224cloud9";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidBattle, raidHud, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-dark-lord-raid.js";
