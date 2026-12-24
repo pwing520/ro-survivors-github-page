@@ -4,8 +4,8 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud11";
-import {progressStorage} from "./save-storage.js?v=20261224cloud11";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud12";
+import {progressStorage} from "./save-storage.js?v=20261224cloud12";
 
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
@@ -1726,7 +1726,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
-  function synchronize(force = false, important = false) {
+  function synchronize(force = false, important = false) { setPlayBlocked(false); return; // 單一來源：停用官方 ro_cloud_saves 同步覆寫，存檔以新雲端 public.saves 為準
     if (syncPromise) return syncPromise;
     if (pauseProgressSync()) return;
     if (!user) return;

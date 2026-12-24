@@ -1,4 +1,4 @@
-import {bindLegacySlot, slotPrefix} from "./save-slots.js?v=20261224cloud11";
+import {bindLegacySlot, slotPrefix} from "./save-slots.js?v=20261224cloud12";
 
 // Only portable progress moves. Auth, sync markers, preferences and session
 // data belong to other subsystems, even if they share an account prefix.

@@ -20,7 +20,7 @@ async function isGmAdmin() {
     return cachedAdminEmail === GM_ADMIN_EMAIL;
   } catch { return false; }
 }
-import { progressStorage } from "./save-storage.js?v=20261224cloud11";import { saveKey } from "./save-slots.js?v=20261224cloud11";
+import { progressStorage } from "./save-storage.js?v=20261224cloud12";import { saveKey } from "./save-slots.js?v=20261224cloud12";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const progressKeys = new Set([
