@@ -764,3 +764,42 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
   try{sync();}catch(e){console.warn('fix43 sync',e);}
   var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);
 })();
+// fix44: equipped uids resolve via profile/account inventory, which was empty (23B)
+// while character/backup inventories held the items. Union all inventory items
+// into profile.v1 + account.v1 (plain + progressStorage), never deleting.
+(function(){
+  var tries=0;
+  function parse(v){try{return JSON.parse(v);}catch(e){return null;}}
+  function keyOf(it){return it&&(it.uid||it.id||it.itemId||JSON.stringify(it));}
+  function collectInv(node,out,depth){
+    if(!node||typeof node!=='object'||depth>7)return;
+    if(Array.isArray(node)){node.forEach(function(x){collectInv(x,out,depth+1);});return;}
+    if(Array.isArray(node.inventory))node.inventory.forEach(function(it){if(it&&typeof it==='object')out.push(it);});
+    Object.values(node).forEach(function(x){collectInv(x,out,depth+1);});
+  }
+  function sync(){
+    tries++;
+    var items=[];
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;collectInv(parse(localStorage.getItem(k)),items,0);}
+    var prefix='';try{prefix=savePrefix()||'';}catch(e){}
+    ['ro-survivors.profile.v1','ro-survivors.account.v1'].forEach(function(k){
+      var cur=parse(localStorage.getItem(k));
+      var idb=null;try{idb=parse(progressStorage.getItem(prefix+k));}catch(e){}
+      var base=(idb&&typeof idb==='object')?idb:((cur&&typeof cur==='object')?cur:{});
+      if(!Array.isArray(base.inventory))base.inventory=[];
+      var have={},before=base.inventory.length;
+      base.inventory.forEach(function(it){have[keyOf(it)]=1;});
+      items.forEach(function(it){var kk=keyOf(it);if(kk&&!have[kk]){base.inventory.push(it);have[kk]=1;}});
+      var changed=base.inventory.length!==before;
+      if(location.search.indexOf('diag')>=0){var d=document.getElementById('fix42-diag');if(d&&tries===1)d.textContent+='\nFIX44 '+k+' inv='+base.inventory.length+' pool='+items.length;}
+      if(changed){
+        localStorage.setItem(k,JSON.stringify(base));
+        try{progressStorage.setItem(prefix+k,JSON.stringify(base));}catch(e){}
+        var hash=k+base.inventory.length;
+        if(sessionStorage.getItem('fix44-reloaded')!==hash){sessionStorage.setItem('fix44-reloaded',hash);setTimeout(function(){location.reload();},800);}
+      }
+    });
+  }
+  try{sync();}catch(e){console.warn('fix44 sync',e);}
+  var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);
+})();
