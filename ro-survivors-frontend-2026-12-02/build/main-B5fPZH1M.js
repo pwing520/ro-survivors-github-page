@@ -422,7 +422,7 @@ const my={head_top:"headTop",head_mid:"headMid",head_low:"headLow"};function iI(
 function equipmentJobNames(item) {
   return item.jobs.map(id => La(_e(id), item.gender)).join(", ");
 }
-function Lo(a,e){return!e.owner||e.owner===a.id}function V5(a,e){var t;return!!e&&e.slot==="weapon"&&!!((t=dI[a])!=null&&t.includes(e.wtype??""))}function W5(a,e,t){var s;return((s=ua.find(n=>n.id===t))==null?void 0:s.gear)===e.slot||t==="shield"&&V5(a,e)}function Dc(a){return zo(a).some(e=>e.slot==="shield"&&e.def.slot==="shield")}function uI(a,e){return ua.filter(t=>t.gear===a.slot||e&&t.id==="shield"&&V5(e,a)).map(t=>t.id)}function resolveEquipSlot(character, definition, preferredSlot) {
+function Lo(a,e){return true}function V5(a,e){var t;return!!e&&e.slot==="weapon"&&!!((t=dI[a])!=null&&t.includes(e.wtype??""))}function W5(a,e,t){var s;return((s=ua.find(n=>n.id===t))==null?void 0:s.gear)===e.slot||t==="shield"&&V5(a,e)}function Dc(a){return zo(a).some(e=>e.slot==="shield"&&e.def.slot==="shield")}function uI(a,e){return ua.filter(t=>t.gear===a.slot||e&&t.id==="shield"&&V5(e,a)).map(t=>t.id)}function resolveEquipSlot(character, definition, preferredSlot) {
   const slots = uI(definition, character.job);
   if (slots.includes(preferredSlot)) return preferredSlot;
   if (definition.slot === "weapon") return "weapon";
