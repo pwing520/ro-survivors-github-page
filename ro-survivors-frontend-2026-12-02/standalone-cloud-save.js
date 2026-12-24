@@ -370,7 +370,7 @@ async function init() {
     const userId = user.id;
     reconcilePromise = (async () => {
       try {
-        { const timer = setInterval(() => { const chars = charactersOf(makeSave(readProgress())).length; if (chars > 0 && document.body.innerText.includes("0/15")) { for (const [key, value] of readProgress()) { if (value == null) continue; try { localStorage.setItem(savePrefix() + key, value); localStorage.setItem(key, value); } catch {} } if (!sessionStorage.getItem("ro-charselect-reload-v4")) { sessionStorage.setItem("ro-charselect-reload-v4", "1"); clearInterval(timer); location.reload(); } } }, 2000); setTimeout(() => clearInterval(timer), 60000); } if (await reconcileOnce()) reconciledUserId = userId;
+        { const timer = setInterval(() => { const chars = charactersOf(makeSave(readProgress())).length; if (chars > 0 && document.body.innerText.includes("0/15")) { const save = makeSave(readProgress()); normalizeCharacters(save); for (const [key, value] of readProgress()) { if (value == null) continue; const mirrored = key === charactersKey ? JSON.stringify(save.data[charactersKey] ?? []) : value; try { localStorage.setItem(savePrefix() + key, mirrored); localStorage.setItem(key, mirrored); } catch {} } if (!sessionStorage.getItem("ro-charselect-reload-v5")) { sessionStorage.setItem("ro-charselect-reload-v5", "1"); clearInterval(timer); location.reload(); } } }, 2000); setTimeout(() => clearInterval(timer), 60000); } if (await reconcileOnce()) reconciledUserId = userId;
       } finally {
         reconcilePromise = null;
         // 通知全服發放/排行榜/交易模組可以動作了（只在真正跑完時發一次）
