@@ -62,7 +62,7 @@ async function init() {
   let checking = false;
   let checkedUserId = null; // 同一使用者同一頁面只查一次（reconciled + 備援 timer 會重複觸發）
   let currentUser = null;
-  async function claimGrants(user) { if (document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')) { setTimeout(() => void claimGrants(user), 60000); return; }
+  async function claimGrants(user) { if (document.querySelector('#hud:not(.hidden),#lobby-ui:not(.hidden)')) { setTimeout(() => void claimGrants(user), 60000); return; }
     if (!user || checking || checkedUserId === user.id) return;
     checking = true;
     try {
