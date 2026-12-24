@@ -1,5 +1,5 @@
-import { isProgressKey, progressStorage } from "../save-storage.js?v=20261224cloud13";
-import { saveKey, writeSaveJSON } from "../save-slots.js?v=20261224cloud13";
+import { isProgressKey, progressStorage } from "../save-storage.js?v=20261224cloud17";
+import { saveKey, writeSaveJSON } from "../save-slots.js?v=20261224cloud17";
 import { STANDALONE_GEAR_IDS } from "../standalone-content.js";
 import { createBattleEffects } from "../standalone-battle-effects.js";
 import { battlePace } from "../standalone-battle-pace.js";
