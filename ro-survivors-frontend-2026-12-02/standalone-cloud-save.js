@@ -814,3 +814,10 @@ d.textContent+='\nFIX45 backup keys='+(bk?Object.keys(bk).join(','):'null');
 if(bk)Object.keys(bk).forEach(function(k){var v=bk[k];if(v&&typeof v==='object')d.textContent+='\nFIX45 backup.'+k+' '+(Array.isArray(v)?'arr'+v.length:Object.keys(v).join(','));});
 }
 setTimeout(show,2500);})();
+// fix46: black screen keeps a cleared canvas, so judge by UI text only.
+(function(){var seen=false,ticks=0;setInterval(function(){
+  var text=(document.body&&document.body.innerText)||'';
+  var hasUI=text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0||text.indexOf('角色 C')>=0;
+  if(hasUI){seen=true;ticks=0;return;}
+  if(seen&&text.length<300){ticks++;if(ticks>=2){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
+},1000);})();
