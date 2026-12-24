@@ -412,7 +412,7 @@ const my={head_top:"headTop",head_mid:"headMid",head_low:"headLow"};function iI(
     o.push(stats=>{ stats.ext.advancedJob = true; });
   }
   return{applyStats:v=>o.forEach(x=>x(v)),mods:e,skillTalents:t,starts:s,learned:n,advancedSkills,advancedCatalog,missingWeapon:a.pvpWeapon?null:bb(a),weapon:g,shield:u,pet:m,petLook:m?oo(m,a.pvpPets??Ln()):null}}function Ao(character, item) {
-  if (item.gender && item.gender !== character.look?.gender) return false;
+  if (item.gender && !["both","all","any"].includes(String(item.gender).toLowerCase()) && String(item.gender).charAt(0).toLowerCase() !== String(character.look?.gender || character.gender || "").charAt(0).toLowerCase()) return false;
   if (!item.jobs) return true;
   // A suspended run can keep the base job in a promoted character's old save.
   const { job, promotion } = character;
