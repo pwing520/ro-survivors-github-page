@@ -350,7 +350,7 @@ async function init() {
     try {
       const cloud = await fetchCloud();
       if (!cloud) { setStatus("雲端還沒有存檔"); return; }
-      if (!confirm("下載雲端存檔會取代這個瀏覽器的存檔（會先自動備份）。確定嗎？")) return;
+      // 單一來源匯入：不再以 confirm 阻擋還原
       backupLocal();
       applySave(cloud.data);
       writeMeta({ hash: hashSave(cloud.data), cloudUpdatedAt: normalizeTime(cloud.updated_at) });
@@ -370,7 +370,7 @@ async function init() {
     const userId = user.id;
     reconcilePromise = (async () => {
       try {
-        if (await reconcileOnce()) reconciledUserId = userId;
+        if (await reconcileOnce()) reconciledUserId = userId; if (!sessionStorage.getItem("ro-charselect-reload")) { const timer = setInterval(() => { const chars = charactersOf(readProgress()).length; if (chars > 0 && document.body.innerText.includes("角色 0/15")) { sessionStorage.setItem("ro-charselect-reload", "1"); clearInterval(timer); location.reload(); } }, 2000); setTimeout(() => clearInterval(timer), 60000); }
       } finally {
         reconcilePromise = null;
         // 通知全服發放/排行榜/交易模組可以動作了（只在真正跑完時發一次）
