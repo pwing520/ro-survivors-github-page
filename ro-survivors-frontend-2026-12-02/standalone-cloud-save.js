@@ -662,3 +662,79 @@ async function init() {
 init().catch(error => console.error("Cloud save init", error));
 
 export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
+// fix42: switch-character black screen watchdog + equipment merge (never delete/overwrite non-empty)
+(function(){
+  var seenUI=false,blackTicks=0,tries=0;
+  function parse(v){try{return JSON.parse(v);}catch(e){return null;}}
+  function eqCount(c){return c&&c.equipped&&typeof c.equipped==='object'?Object.values(c.equipped).filter(Boolean).length:0;}
+  function invCount(c){return c&&Array.isArray(c.inventory)?c.inventory.length:0;}
+  function itemKey(it){return it&&(it.uid||it.id||it.itemId||JSON.stringify(it));}
+  function collect(node,chars,accounts,depth){
+    if(!node||typeof node!=='object'||depth>6)return;
+    if(Array.isArray(node)){node.forEach(function(x){collect(x,chars,accounts,depth+1);});return;}
+    if(typeof node.name==='string'&&(node.equipped||node.inventory||node.look))chars.push(node);
+    if(Array.isArray(node.inventory)&&(node.kafra!==undefined||node.dust!==undefined||node.materials||node.cards))accounts.push(node);
+    Object.values(node).forEach(function(x){collect(x,chars,accounts,depth+1);});
+  }
+  function repair(){
+    tries++;
+    var charsKey='ro-survivors.characters.v1',acctKey='ro-survivors.account.v1';
+    var curChars=parse(localStorage.getItem(charsKey));
+    if(!Array.isArray(curChars)||!curChars.length)return false;
+    var allChars=[],allAccts=[],summary=[];
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;
+      var v=parse(localStorage.getItem(k));if(!v)continue;
+      var cs=[],as=[];collect(v,cs,as,0);
+      if(k.indexOf('.run.v1')>=0&&(v.equipped||v.inventory))cs.push(Object.assign({name:'__run__'+k.split('.run.v1')[1]},v));
+      cs.forEach(function(c){allChars.push(c);});as.forEach(function(a){allAccts.push(a);});
+      if(cs.length||as.length)summary.push(k+':'+cs.map(function(c){return c.name+'/eq'+eqCount(c)+'/inv'+invCount(c);}).join(',')+(as.length?' acctInv'+Math.max.apply(null,as.map(invCount)):' '));
+    }
+    if(location.search.indexOf('diag')>=0){
+      var d=document.getElementById('fix42-diag');
+      if(!d){d=document.createElement('div');d.id='fix42-diag';d.style.cssText='position:fixed;left:0;bottom:0;z-index:2147483647;background:#001;color:#0f0;font:11px monospace;max-width:70vw;max-height:40vh;overflow:auto;white-space:pre-wrap';document.body.appendChild(d);}
+      d.textContent='FIX42 '+summary.join('\n');
+    }
+    var changed=false;
+    curChars.forEach(function(cur){
+      if(!cur.look||typeof cur.look!=='object')cur.look={};
+      if(!cur.look.gender)cur.look.gender=cur.gender||'female';
+      allChars.forEach(function(src){
+        if(src===cur)return;
+        var same=(src.name===cur.name)||(src.id&&cur.id&&src.id===cur.id)||src.name==='__run__:'+cur.id||src.name==='__run__.'+cur.id;
+        if(!same)return;
+        if(src.equipped&&typeof src.equipped==='object'){
+          if(!cur.equipped||typeof cur.equipped!=='object')cur.equipped={};
+          Object.keys(src.equipped).forEach(function(slot){if(src.equipped[slot]&&!cur.equipped[slot]){cur.equipped[slot]=src.equipped[slot];changed=true;}});
+        }
+        if(Array.isArray(src.inventory)&&src.inventory.length){
+          if(!Array.isArray(cur.inventory))cur.inventory=[];
+          var have={};cur.inventory.forEach(function(it){have[itemKey(it)]=1;});
+          src.inventory.forEach(function(it){if(it&&!have[itemKey(it)]){cur.inventory.push(it);have[itemKey(it)]=1;changed=true;}});
+        }
+      });
+    });
+    var acct=parse(localStorage.getItem(acctKey));
+    if(acct&&allAccts.length){
+      if(!Array.isArray(acct.inventory))acct.inventory=[];
+      var haveA={};acct.inventory.forEach(function(it){haveA[itemKey(it)]=1;});
+      allAccts.forEach(function(src){src.inventory.forEach(function(it){if(it&&!haveA[itemKey(it)]){acct.inventory.push(it);haveA[itemKey(it)]=1;changed=true;}});});
+      if(changed)localStorage.setItem(acctKey,JSON.stringify(acct));
+    }
+    if(changed){
+      localStorage.setItem(charsKey,JSON.stringify(curChars));
+      var hash=curChars.map(function(c){return c.name+eqCount(c)+'/'+invCount(c);}).join('|');
+      if(sessionStorage.getItem('fix42-reloaded')!==hash){sessionStorage.setItem('fix42-reloaded',hash);setTimeout(function(){location.reload();},600);}
+    }
+    return changed;
+  }
+  try{repair();}catch(e){console.warn('fix42 repair',e);}
+  var repairTimer=setInterval(function(){try{repair();}catch(e){}if(tries>15)clearInterval(repairTimer);},2000);
+  setInterval(function(){
+    var hasCanvas=!!document.querySelector('canvas');
+    var text=(document.body&&document.body.innerText)||'';
+    var hasUI=hasCanvas||text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0;
+    if(hasUI){seenUI=true;blackTicks=0;return;}
+    if(seenUI&&text.length<300){blackTicks++;if(blackTicks>=2){var last=+sessionStorage.getItem('fix42-black-reload')||0;if(Date.now()-last>20000){sessionStorage.setItem('fix42-black-reload',String(Date.now()));location.reload();}}}
+  },1000);
+})();
