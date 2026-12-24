@@ -207,7 +207,7 @@ async function init() {
     <section data-cloud-section="friends"><h3>好友</h3><div data-cloud-friends>載入中…</div></section>
     <section data-cloud-section="history"><h3>雲端歷史備份</h3><div data-cloud-history>載入中…</div></section>
     <section data-cloud-section="backup-time"><h3>雲端備份時間</h3><div data-cloud-backup-time>—</div></section>
-    <section data-cloud-section="auto-sync"><h3>自動同步狀態</h3><div data-cloud-sync>自動同步已啟用（登入後每 60 秒檢查，離開頁面時也會同步）</div><span data-cloud-status-slot></span></section>
+    <section data-cloud-section="auto-sync"><h3>自動同步狀態</h3><div data-cloud-sync>自動同步已啟用（登入後每 5 分鐘（戰鬥中不驗證不上傳，結算回城鎮上傳）檢查，離開頁面時也會同步）</div><span data-cloud-status-slot></span></section>
     <div data-cloud-footer style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div></div>`;
   cloudPanel.style.display = "none";
   const cloudRefreshButton = document.createElement("button");
@@ -280,7 +280,7 @@ async function init() {
     for (const selector of [".sp-top-links", "#lobby-place", "#lobby-quick"]) { const el = document.querySelector(selector); if (!elementVisible(el)) continue; const rect = el.getBoundingClientRect(); if (rect.right > window.innerWidth - 240 && rect.bottom >= top - 8) top = Math.max(top, Math.ceil(rect.bottom) + 8); }
     loginButton.style.top = top + "px";
   };
-  setInterval(updateSaveButton, 400);
+  setInterval(updateSaveButton, 400); let fix63WasBattle = false; setInterval(() => { const b = inBattle(); if (fix63WasBattle && !b && (inTown() || onCharSelect())) setTimeout(() => void upload(false), 2500); fix63WasBattle = b; }, 1000); setInterval(() => { if (!inBattle()) void upload(false); }, 300000);
   window.addEventListener("resize", updateSaveButton);
   const render = () => {
     updateSaveButton(); loginButton.textContent = user ? "存檔" : "登入"; cloudIdentity.textContent = user ? "已登入：" + (user.email || "") : "未登入";
@@ -300,7 +300,7 @@ async function init() {
   // 查不到就當 0（門檻本身寬鬆）。
 
   // knownCloud: reconcile 已抓好的雲端列（null = 雲端還沒有存檔）；undefined = 自己抓
-  async function upload(manual, knownCloud) { const importPending = (() => { try { return !!localStorage.getItem("ro-cloud-import-pending"); } catch { return false; } })();
+  async function upload(manual, knownCloud) { if (!manual && inBattle()) return false; const importPending = (() => { try { return !!localStorage.getItem("ro-cloud-import-pending"); } catch { return false; } })();
     if (!user || busy) return false;
     busy = true;
     try {
@@ -315,7 +315,7 @@ async function init() {
     {
       const cloud = knownCloud === undefined ? await fetchCloud().catch(() => null) : knownCloud;
       if(isEmptySave(save)&&cloud&&!isEmptySave(cloud.data))return false;
-      if (!importPending && cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+      if (!importPending && !inBattle() && !inTown() && cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
         applySave(cloud.data);
         writeMeta({ hash: await hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
         sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
@@ -363,14 +363,14 @@ async function init() {
 
   // reconcile 防重複：INITIAL_SESSION 與 getSession 會同時觸發，
   // 同一使用者在同一頁面只跑一次；並行呼叫共用同一個 promise。
-  function reconcile() {
+  function reconcile() { if (inBattle() || inTown()) { setTimeout(reconcile, 30000); return Promise.resolve(); }
     if (!user) return Promise.resolve();
     if (reconcilePromise) return reconcilePromise;
     if (reconciledUserId === user.id) return Promise.resolve();
     const userId = user.id;
     reconcilePromise = (async () => {
       try {
-        { const timer = setInterval(() => { const chars = charactersOf(makeSave(readProgress())).length; if (chars > 0 && document.body.innerText.includes("0/15")) { const save = makeSave(readProgress()); normalizeCharacters(save); for (const [key, value] of readProgress()) { if (value == null) continue; const mirrored = key === charactersKey ? JSON.stringify(save.data[charactersKey] ?? []) : value; try { localStorage.setItem(savePrefix() + key, mirrored); localStorage.setItem(key, mirrored); } catch {} } if (!sessionStorage.getItem("ro-charselect-reload-v6")) { sessionStorage.setItem("ro-charselect-reload-v6", "1"); clearInterval(timer); location.reload(); } } }, 2000); setTimeout(() => clearInterval(timer), 60000); } if (await reconcileOnce()) reconciledUserId = userId;
+        { const timer = setInterval(() => { if (inBattle() || inTown()) return; const chars = charactersOf(makeSave(readProgress())).length; if (chars > 0 && document.body.innerText.includes("0/15")) { const save = makeSave(readProgress()); normalizeCharacters(save); for (const [key, value] of readProgress()) { if (value == null) continue; const mirrored = key === charactersKey ? JSON.stringify(save.data[charactersKey] ?? []) : value; try { localStorage.setItem(savePrefix() + key, mirrored); localStorage.setItem(key, mirrored); } catch {} } if (!inBattle() && !inTown() && !sessionStorage.getItem("ro-charselect-reload-v6")) { sessionStorage.setItem("ro-charselect-reload-v6", "1"); clearInterval(timer); location.reload(); } } }, 2000); setTimeout(() => clearInterval(timer), 60000); } if (await reconcileOnce()) reconciledUserId = userId;
       } finally {
         reconcilePromise = null;
         // 通知全服發放/排行榜/交易模組可以動作了（只在真正跑完時發一次）
@@ -796,7 +796,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
         localStorage.setItem(k,JSON.stringify(base));
         try{progressStorage.setItem(prefix+k,JSON.stringify(base));}catch(e){}
         var hash=k+base.inventory.length;
-        var done44=(sessionStorage.getItem('fix44-reloaded')||'').split('|');if(done44.indexOf(hash)<0){done44.push(hash);sessionStorage.setItem('fix44-reloaded',done44.join('|'));setTimeout(function(){location.reload();},800);}
+        var done44=(sessionStorage.getItem('fix44-reloaded')||'').split('|');if(!document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')&&done44.indexOf(hash)<0){done44.push(hash);sessionStorage.setItem('fix44-reloaded',done44.join('|'));setTimeout(function(){location.reload();},800);}
       }
     });
   }
@@ -819,7 +819,7 @@ setTimeout(show,2500);})();
   var text=(document.body&&document.body.innerText)||'';
   var hasUI=text.indexOf('正在進入')>=0||text.indexOf('普隆德拉')>=0||text.indexOf('載入')>=0||text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0||text.indexOf('角色 C')>=0;
   if(hasUI){seen=true;ticks=0;return;}
-  if(seen&&text.length<300){ticks++;if(ticks>=90){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
+  if(seen&&text.length<300&&!document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')){ticks++;if(ticks>=90){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
 },1000);})();
 // fix47: account.v1 plain was null; rebuild from richest account-like object
 // (backup/cloud shapes) + union inventory, write plain+IDB repeatedly.
@@ -830,7 +830,7 @@ function collect(node,accts,items,depth){if(!node||typeof node!=='object'||depth
  if(Array.isArray(node.inventory)){node.inventory.forEach(function(it){if(it&&typeof it==='object')items.push(it);});
   if(node.kafra!==undefined||node.dust!==undefined||node.materials||node.cards||node.zeny!==undefined)accts.push(node);}
  Object.values(node).forEach(function(x){collect(x,accts,items,depth+1);});}
-function sync(){tries++;var accts=[],items=[];
+function sync(){tries++;if(document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])'))return;var accts=[],items=[];
  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;collect(p(localStorage.getItem(k)),accts,items,0);}
  accts.sort(function(a,b){return Object.keys(b).length-Object.keys(a).length;});
  var base=accts[0]?JSON.parse(JSON.stringify(accts[0])):{};
@@ -844,6 +844,6 @@ function sync(){tries++;var accts=[],items=[];
  if(base.inventory.length>curInv||!cur){localStorage.setItem('ro-survivors.account.v1',JSON.stringify(base));
   try{progressStorage.setItem(prefix+'ro-survivors.account.v1',JSON.stringify(base));}catch(e){}
   var hash='acct'+base.inventory.length;
-  if(sessionStorage.getItem('fix47-reloaded')!==hash){sessionStorage.setItem('fix47-reloaded',hash);setTimeout(function(){location.reload();},800);}}}
+  if(!document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')&&sessionStorage.getItem('fix47-reloaded')!==hash){sessionStorage.setItem('fix47-reloaded',hash);setTimeout(function(){location.reload();},800);}}}
 try{sync();}catch(e){console.warn('fix47',e);}
 var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);})();
