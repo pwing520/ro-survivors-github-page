@@ -1,4 +1,4 @@
-import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js";
+import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js?v=20261224cloud9";
 import {maxFileBytes} from "./save-code.js";
 import {saveHistory} from "./save-history.js";
 import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js?v=20261224cloud9";
