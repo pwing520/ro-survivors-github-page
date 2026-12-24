@@ -32,7 +32,7 @@ import { progressStorage } from "./save-storage.js?v=20261224fix48"; import { sa
 ]);
 const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
 const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
-const metaKey = "ro-survivors.cloud.v1"; const restorePendingKey = "ro-survivors.standalone.restore-pending.v1"; const restoredAfter = clearedAt => { try { const at = Number(localStorage.getItem(restorePendingKey) || 0); const cleared = Date.parse(clearedAt || ""); return at > 0 && (!Number.isFinite(cleared) || at > cleared); } catch { return false; } }; window.addEventListener("ro-local-save-replaced", () => { try { localStorage.setItem(restorePendingKey, String(Date.now())); } catch {} });
+const metaKey = "ro-survivors.cloud.v1"; const restorePendingKey = "ro-survivors.standalone.restore-pending.v1"; const restoredAfter = clearedAt => { try { const at = Number(localStorage.getItem(restorePendingKey) || 0); const cleared = Date.parse(clearedAt || ""); return at > 0 && (!Number.isFinite(cleared) || at > cleared); } catch { return false; } }; window.addEventListener("ro-local-save-replaced", () => { try { const importedAt = String(Date.now()); localStorage.setItem(restorePendingKey, importedAt); localStorage.setItem("ro-cloud-import-pending", importedAt); } catch {} setTimeout(() => { try { void reconcileOnce(); } catch {} }, 0); });
 
 // 多裝置多角色：舊裝置上傳時，雲端若有本機沒有的角色（另一裝置新練），
 // 合併保留那些角色（及其 run/stages-seen）再上傳，避免整包覆蓋讓角色消失。
@@ -237,7 +237,7 @@ async function init() {
         const chars = charactersOf(cloud.data).length; // cloud.data is the save object; characters live at cloud.data.data[charactersKey]
         backupTimeEl.textContent = when;
         const localChars = charactersOf(makeSave(readProgress()));
-      historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個 · 本機 " + localChars.length + " 個 [" + localChars.map(c => (c.name || "?") + ":id=" + Boolean(c.id) + ",look=" + Boolean(c.look)).join(", ") + "] ls=" + (localStorage.getItem(charactersKey)||"").length + " ps=" + String(progressStorage.getItem(charactersKey)||"").length + " prefix=" + JSON.stringify(savePrefix()) + " err=" + (localStorage.getItem("ro-diag-error") || "");
+      historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個 · 本機 " + localChars.length + " 個" + (new URLSearchParams(location.search).has("diag") ? " [" + localChars.map(c => (c.name || "?") + ":id=" + Boolean(c.id) + ",look=" + Boolean(c.look)).join(", ") + "] ls=" + (localStorage.getItem(charactersKey)||"").length + " ps=" + String(progressStorage.getItem(charactersKey)||"").length + " prefix=" + JSON.stringify(savePrefix()) + " err=" + (localStorage.getItem("ro-diag-error") || "") : "");
       } else { backupTimeEl.textContent = "尚無雲端備份"; historyEl.textContent = "尚無雲端備份"; }
     } catch (error) { historyEl.textContent = "雲端備份讀取失敗：" + (error.message || error); }
     try {
@@ -300,22 +300,22 @@ async function init() {
   // 查不到就當 0（門檻本身寬鬆）。
 
   // knownCloud: reconcile 已抓好的雲端列（null = 雲端還沒有存檔）；undefined = 自己抓
-  async function upload(manual, knownCloud) {
+  async function upload(manual, knownCloud) { const importPending = (() => { try { return !!localStorage.getItem("ro-cloud-import-pending"); } catch { return false; } })();
     if (!user || busy) return false;
     busy = true;
     try {
       const entries = readProgress();
       const rawHash = hashEntries(entries);
-      if (!manual && rawHash === lastRawHash) return true; // 存檔沒變，連 parse 都跳過
+      if (!manual && !importPending && rawHash === lastRawHash) return true; // 存檔沒變，連 parse 都跳過
       const save = makeSave(entries);
       const hash = hashSave(save);
-      if (!manual && readMeta().hash === hash) { lastRawHash = rawHash; return true; }
+      if (!manual && !importPending && readMeta().hash === hash) { lastRawHash = rawHash; return true; }
       let saveToUpload = save;
     let preservedCharacters = 0;
     {
       const cloud = knownCloud === undefined ? await fetchCloud().catch(() => null) : knownCloud;
       if(isEmptySave(save)&&cloud&&!isEmptySave(cloud.data))return false;
-      if (cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+      if (!importPending && cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
         applySave(cloud.data);
         writeMeta({ hash: await hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
         sessionStorage.setItem(restoredMessageKey, "你的存檔已被管理員清除，已還原成空存檔。");
@@ -324,7 +324,7 @@ async function init() {
       }
       // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
       // 上傳前合併保留，避免舊裝置整包覆蓋讓新角色消失（驗證已先以本機存檔通過）。
-      if (cloud && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
+      if (!importPending && cloud && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
         const merged = mergeCloudOnlyCharacters(save, cloud);
         if (merged) { saveToUpload = merged.save; preservedCharacters = merged.added; }
       }
@@ -333,7 +333,7 @@ async function init() {
       const { error } = await client.from("saves")
         .upsert({ user_id: user.id, data: saveToUpload, updated_at: updatedAt });
       if (error) throw error;
-      writeMeta({ hash, cloudUpdatedAt: normalizeTime(updatedAt) });
+      writeMeta({ hash, cloudUpdatedAt: normalizeTime(updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
       lastRawHash = rawHash;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
@@ -407,7 +407,7 @@ async function init() {
       const localSave = makeSave(entries);
       const localHash = hashSave(localSave);
       const meta = readMeta();
-      if (!cloud) { await upload(true, null); return true; }
+      if (!cloud) { await upload(true, null); return true; } if ((() => { try { return !!localStorage.getItem("ro-cloud-import-pending"); } catch { return false; } })()) { await upload(true, cloud); return true; }
       const cloudHash = hashSave(cloud.data);
       const cloudUpdatedAt = normalizeTime(cloud.updated_at);
       if (cloudHash === localHash) {
