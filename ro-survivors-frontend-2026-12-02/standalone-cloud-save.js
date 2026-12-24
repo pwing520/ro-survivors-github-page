@@ -222,7 +222,7 @@ async function init() {
       const cloud = await fetchCloud();
       if (cloud && cloud.updated_at) {
         const when = new Date(cloud.updated_at).toLocaleString();
-        let chars = 0; try { const parsed = JSON.parse((cloud.data || {})["ro-survivors.characters.v1"] || "[]"); chars = Array.isArray(parsed) ? parsed.length : Object.keys(parsed || {}).length; } catch {}
+        const chars = charactersOf(cloud.data).length; // cloud.data is the save object; characters live at cloud.data.data[charactersKey]
         backupTimeEl.textContent = when;
         historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個";
       } else { backupTimeEl.textContent = "尚無雲端備份"; historyEl.textContent = "尚無雲端備份"; }

@@ -1216,7 +1216,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     user = next;
     if (changed) {
       friends?.refreshTown();
-      if (!document.getElementById("charselect").classList.contains("hidden")) refresh();
+      refresh(); // Always re-read the newly activated slot, even while charselect is hidden at startup; otherwise it keeps the guest slot's empty character list.
     }
     document.body.classList.toggle("cloud-player", Boolean(user));
     renderProfileName();
