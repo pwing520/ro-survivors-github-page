@@ -22,7 +22,7 @@ const normalizeCharacters = save => {
   });
   return changed;
 };
-import { progressStorage } from "./save-storage.js?v=20261224cloud16"; import { savePrefix } from "./save-slots.js?v=20261224cloud16";
+import { progressStorage } from "./save-storage.js?v=20261224cloud17"; import { savePrefix } from "./save-slots.js?v=20261224cloud17";
 const progressKeys = new Set([
   charactersKey,
   "ro-survivors.account.v1",
@@ -370,7 +370,7 @@ async function init() {
     const userId = user.id;
     reconcilePromise = (async () => {
       try {
-        if (await reconcileOnce()) reconciledUserId = userId; if (!sessionStorage.getItem("ro-charselect-reload")) { const timer = setInterval(() => { const chars = charactersOf(readProgress()).length; if (chars > 0 && document.body.innerText.includes("角色 0/15")) { sessionStorage.setItem("ro-charselect-reload", "1"); clearInterval(timer); location.reload(); } }, 2000); setTimeout(() => clearInterval(timer), 60000); }
+        if (await reconcileOnce()) reconciledUserId = userId; if (!sessionStorage.getItem("ro-charselect-reload")) { const timer = setInterval(() => { const chars = charactersOf(makeSave(readProgress())).length; if (chars > 0 && document.body.innerText.includes("角色 0/15")) { sessionStorage.setItem("ro-charselect-reload", "1"); clearInterval(timer); location.reload(); } }, 2000); setTimeout(() => clearInterval(timer), 60000); }
       } finally {
         reconcilePromise = null;
         // 通知全服發放/排行榜/交易模組可以動作了（只在真正跑完時發一次）

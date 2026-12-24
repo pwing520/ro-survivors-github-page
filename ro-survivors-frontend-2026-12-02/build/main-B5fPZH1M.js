@@ -49,10 +49,10 @@ import { jobLevelCap as awakenJobCap$, awakenedLook as awakened$, awakenedRank a
 import { createStandalonePresets, STANDALONE_PRESET_SLOTS, standalonePresetHelp } from "../standalone-presets.js";
 import { createItemPages } from "../standalone-item-pages.js";
 import { createInventorySkills, skillCatalogue, itemBonuses } from "../standalone-inventory-skills.js";
-import { saveKey, sessionSave } from "../save-slots.js?v=20261224cloud13";
-import { progressSaved } from "../save-storage.js?v=20261224cloud13";
-import { canContinueCloudPlay } from "../cloud-save.js?v=20261224cloud13";
-import { installSaveTransfer } from "../save-transfer.js?v=20261224cloud13";
+import { saveKey, sessionSave } from "../save-slots.js?v=20261224cloud17";
+import { progressSaved } from "../save-storage.js?v=20261224cloud17";
+import { canContinueCloudPlay } from "../cloud-save.js?v=20261224cloud17";
+import { installSaveTransfer } from "../save-transfer.js?v=20261224cloud17";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidBattle, raidHud, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-dark-lord-raid.js";
@@ -9828,7 +9828,7 @@ function loadSouthGateModule() {
   if (!townModule) {
     const attempt = townImportFailures
       ? import(new URL(`../standalone-town.js?retry=${townImportFailures}`, import.meta.url).href)
-      : import("../standalone-town.js");
+      : import("../standalone-town.js?v=20261224cloud17");
     townModule = attempt.catch(error => {
       townModule = null;
       townImportFailures++;

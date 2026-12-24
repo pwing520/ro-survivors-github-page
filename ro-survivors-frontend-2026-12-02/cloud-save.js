@@ -4,8 +4,8 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud16";
-import {progressStorage} from "./save-storage.js?v=20261224cloud16";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud17";
+import {progressStorage} from "./save-storage.js?v=20261224cloud17";
 
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
@@ -347,7 +347,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     exit: () => run(signOut),
   }) : null;
   canContinueCloudPlay = () => !user || (navigator.onLine &&
-    (!play || (play.valid() && !play.blocked() && !play.transferring())) &&
+    (!play || (play?.valid() && !play.blocked() && !play.transferring())) &&
     (!syncState || syncState.key === "synced" || syncState.key === "syncBusy"));
   playerMailbox = () => {
     if (!user || guestMode || !play) return null;
@@ -379,7 +379,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     getLease: () => play?.friendLease(),
     getClient: () => client,
     getOwner: () => user?.id,
-    getPlayerId: config.townFriendsEnabled ? () => play.valid() && playerId : null,
+    getPlayerId: config.townFriendsEnabled ? () => play?.valid() && playerId : null,
     canOpenAccount: canManage,
     accountLabel: label,
     savePlayerId,
@@ -394,7 +394,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     })),
     getClient: () => client,
     getOwner: () => user?.id,
-    ready: () => play.valid() && !play.transferring(),
+    ready: () => play?.valid() && !play.transferring(),
     whispers,
     sendWhisper: (self, member, text, messageId) => friends?.whisperGuild(self, member, text, messageId),
     inspectApplicant: contact => friends?.inspectApplicant(contact),
@@ -501,7 +501,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         paragraph("notUploaded");
         action("continueLocal", () => {
           if (syncState?.key !== "assetsRejected" || syncPromise ||
-              (play && (!play.valid() || play.blocked() || play.transferring()))) return;
+              (play && (!play?.valid() || play.blocked() || play.transferring()))) return;
           // Same local Play path as the guest tab. Preserve the account, error
           // and cloud revision. Do not turn a rejected upload into a sync.
           selectSplashTab("guest");
@@ -683,7 +683,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   function canStartGame() {
     return user && !busy && !dialog.open && splashTab !== "guest" &&
       !splash.matches(".hidden, .menu, .leaving") &&
-      (!play || (play.valid() && !play.blocked() && !play.transferring())) &&
+      (!play || (play?.valid() && !play.blocked() && !play.transferring())) &&
       (!syncState || syncState.key === "synced");
   }
 
@@ -1671,7 +1671,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (busy || preview || historyRows || !user || !navigator.onLine) return false;
     const generation = authGeneration;
     if (syncPromise) await syncPromise;
-    if (busy || generation !== authGeneration || !play.valid()) return false;
+    if (busy || generation !== authGeneration || !play?.valid()) return false;
     if (pauseProgressSync()) return !!lastLocal && sameProgress(lastLocal, readLocal()) && syncState?.key === "synced";
     checkpointRun();
     clearTimeout(urgentTimer);
@@ -1679,7 +1679,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     urgentPending = false;
     // Flush pending data immediately, reusing the lease and revision when fresh.
     await synchronize(false, true);
-    return generation === authGeneration && play.valid() && lastLocal &&
+    return generation === authGeneration && play?.valid() && lastLocal &&
       sameProgress(lastLocal, readLocal()) && (!syncState || syncState.key === "synced");
   }
 
@@ -1749,9 +1749,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       const entries = readLocal();
       const unchanged = lastLocal && sameProgress(entries, lastLocal);
       // A valid lease and conditional write suffice when the page is leaving.
-      const reuseLease = play && !force && (!play.due() || (important && document.hidden && play.valid()));
+      const reuseLease = play && !force && (!play.due() || (important && document.hidden && play?.valid()));
       if (reuseLease) {
-        if (!play.valid() || unchanged || (!important && Date.now() - lastSync < 12000)) return;
+        if (!play?.valid() || unchanged || (!important && Date.now() - lastSync < 12000)) return;
       } else if (!play && !force && unchanged && Date.now() - lastSync < remoteInterval) return;
       checked = true;
       const previousState = syncState;
@@ -1863,7 +1863,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
           return;
         }
         const mayApply = () => current() && canRestore() && document.visibilityState === "visible" &&
-          imported === pendingImport() && (!play || (play.valid() && lease === play.saveLease()));
+          imported === pendingImport() && (!play || (play?.valid() && lease === play.saveLease()));
         const peers = navigator.locks ? (await navigator.locks.query()).held.filter(lock => lock.name === `${baseKey}:tab`) : [];
         if (!current()) return;
         if (!mayApply() || peers.length > 1) {
@@ -1930,7 +1930,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function queueImportant() {
-    if (urgentPending || !user || !navigator.onLine || (play && (!play.valid() || play.transferring()))) return;
+    if (urgentPending || !user || !navigator.onLine || (play && (!play?.valid() || play.transferring()))) return;
     urgentPending = true;
     // Finish the whole action (e.g. spend ore AND update the gear) before
     // reading the save, without waiting for another timer or animation frame.
@@ -1941,7 +1941,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (!urgentPending || busy || syncPromise || urgentTimer !== undefined) return;
     urgentPending = false;
     if (!user || !navigator.onLine || preview || historyRows ||
-        (play && (!play.valid() || play.transferring()))) return;
+        (play && (!play?.valid() || play.transferring()))) return;
     const delay = leaving || document.hidden ? 0 : checkpointBudget.delay(Date.now());
     if (!delay) return void synchronize(false, true);
     urgentPending = true;
@@ -1970,7 +1970,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       return;
     }
     if (busy) return;
-    if (play && document.hidden && !play.valid()) return;
+    if (play && document.hidden && !play?.valid()) return;
     if (play && (preview || historyRows || (accountPanel() && accountView !== "account"))) {
       if (play.due() && !document.hidden && navigator.onLine) {
         void play.claim().then(() => play.ready()).catch(() => {});
@@ -1986,7 +1986,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   function canTransferGuest() {
     return canRestore() && remote !== undefined && (!syncState || syncState.key === "synced") &&
-      !pendingImport() && (!play || (play.valid() && !play.blocked() && !play.transferring()));
+      !pendingImport() && (!play || (play?.valid() && !play.blocked() && !play.transferring()));
   }
 
   function previewGuest() {
@@ -2090,7 +2090,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       }
       const generation = accountGeneration;
       const isCurrent = () => dialog.open && accountGeneration === generation && user?.id === selected.owner
-        && canManage() && (!play || play.valid());
+        && canManage() && (!play || play?.valid());
       const digest = await progressDigest(selected.save.data);
       let head = selected.row;
       const restoreHistory = async () => {
@@ -2153,7 +2153,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     // Wait for sync, import confirmation and device handoff to finish.
     if (!guildReturn || !dialog.open || !user || accountView !== "account" ||
         busy || syncPromise || preview || historyRows || notice?.error ||
-        !play.valid() || play.blocked() || play.transferring()) return;
+        !play?.valid() || play.blocked() || play.transferring()) return;
     if (guildReturn.login && syncState && syncState.key !== "synced") return;
     returnToGuild();
   }
@@ -2218,7 +2218,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   // The legacy title screen also clicks Play for Enter or Space.
   for (const button of startButtons) {
     button.addEventListener("click", event => {
-      if (splashTab !== "guest" || (user && play && !play.valid())) event.stopImmediatePropagation();
+      if (splashTab !== "guest" || (user && play && !play?.valid())) event.stopImmediatePropagation();
       else clearTabDrafts();
     }, true);
   }
