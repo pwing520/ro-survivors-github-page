@@ -301,6 +301,7 @@ async function init() {
     let preservedCharacters = 0;
     {
       const cloud = knownCloud === undefined ? await fetchCloud().catch(() => null) : knownCloud;
+      if(isEmptySave(save)&&cloud&&!isEmptySave(cloud.data))return false;
       if (cloud && accountOf(cloud.data).gmClearedAt && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
         applySave(cloud.data);
         writeMeta({ hash: await hashSave(cloud.data), cloudUpdatedAt: cloud.updated_at });
