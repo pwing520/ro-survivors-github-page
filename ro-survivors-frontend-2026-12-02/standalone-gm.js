@@ -927,7 +927,7 @@ if(box.querySelector("#gmApplyBar")){gmSyncBar(box);return;}
 const bar=document.createElement("div");bar.id="gmApplyBar";bar.style.cssText="position:sticky;top:0;z-index:5;background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px;margin:8px 0;display:flex;gap:8px;align-items:center";
 const txt=document.createElement("span");txt.id="gmBarText";txt.style.cssText="flex:1;font-size:13px";txt.textContent="還沒改任何東西";
 const btn=document.createElement("button");btn.textContent="✅ 套用修改";btn.style.cssText="background:#22c55e;color:#052e16;font-weight:bold;padding:8px 14px;border-radius:6px";
-btn.onclick=()=>{const a=[...box.querySelectorAll("button")].find(x=>x!==btn&&(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));if(a)a.click();};
+btn.onclick=()=>{const allBtn=[...box.querySelectorAll("button")].find(x=>x.textContent.trim()==="全部");if(allBtn)allBtn.click();const a=[...box.querySelectorAll("button")].find(x=>x!==btn&&(x.textContent.includes("套用並重新載入")||x.textContent.includes("套用（自動備份")||x.textContent.includes("套用（即時生效）")||x.textContent.includes("套用（即時生效）")));if(a)a.click();};
 bar.append(txt,btn);
 const guide=document.createElement("div");guide.style.cssText="font-size:13px;margin:8px 0";guide.textContent="用法：①在下面改錢/道具/等級/稱號，按該區的加入/發放/設定 ②綠色列會顯示待套用 ③按右邊「套用修改」，即時生效並在面板顯示成功，留在選單可繼續加。";
 box.insertBefore(guide,box.children[1]||null);box.insertBefore(bar,guide.nextSibling);
