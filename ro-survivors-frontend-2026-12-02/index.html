@@ -36,7 +36,7 @@
     <script>
       // Fork modules (cloud save / GM / grants / leaderboard / trade / daily):
       // load after the main game is idle so they never compete with first load.
-      (function () {
+      (function () { try{localStorage.removeItem("ro-diag-error")}catch(_){} var __diagShow=function(){try{var t=localStorage.getItem("ro-diag-error");if(!t||!document.body)return;var d=document.getElementById("ro-diag-fixed")||document.createElement("pre");d.id="ro-diag-fixed";d.style.cssText="position:fixed;left:8px;top:48px;z-index:999999;max-width:92vw;max-height:45vh;overflow:auto;background:#111;color:#0f0;padding:10px;font-size:12px;white-space:pre-wrap";d.textContent="DIAG: "+t;document.body.appendChild(d);}catch(_){}};setInterval(__diagShow,800);
         window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
           "./standalone-cloud-save.js?v=20261224cloud25",
           "./standalone-gm.js?v=20261224cloud18",
