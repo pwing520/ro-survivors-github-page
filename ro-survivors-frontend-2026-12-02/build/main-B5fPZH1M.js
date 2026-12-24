@@ -49,10 +49,10 @@ import { jobLevelCap as awakenJobCap$, awakenedLook as awakened$, awakenedRank a
 import { createStandalonePresets, STANDALONE_PRESET_SLOTS, standalonePresetHelp } from "../standalone-presets.js";
 import { createItemPages } from "../standalone-item-pages.js";
 import { createInventorySkills, skillCatalogue, itemBonuses } from "../standalone-inventory-skills.js";
-import { saveKey, sessionSave } from "../save-slots.js?v=20261224cloud9";
-import { progressSaved } from "../save-storage.js?v=20261224cloud9";
-import { canContinueCloudPlay } from "../cloud-save.js?v=20261224cloud9";
-import { installSaveTransfer } from "../save-transfer.js?v=20261224cloud9";
+import { saveKey, sessionSave } from "../save-slots.js?v=20261224cloud10";
+import { progressSaved } from "../save-storage.js?v=20261224cloud10";
+import { canContinueCloudPlay } from "../cloud-save.js?v=20261224cloud10";
+import { installSaveTransfer } from "../save-transfer.js?v=20261224cloud10";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidBattle, raidHud, raidTankOption, raidJobHint, RAID_NAME, RAID_OPEN, RAID_CARDS } from "../standalone-dark-lord-raid.js";
