@@ -382,8 +382,8 @@ async function init() {
 
   async function reconcileOnce() {
     try {
-      const localSave = makeSave(readProgress());
-    if (normalizeCharacters(localSave)) { applySave(localSave); location.reload(); return true; }
+      const localSave0 = makeSave(readProgress());
+    if (normalizeCharacters(localSave0)) { applySave(localSave0); location.reload(); return true; }
     const cloud = await fetchCloud();
       // claimedGrants / claimedTrades 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
       const cloudAccount = accountOf(cloud?.data);
