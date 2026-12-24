@@ -4,7 +4,7 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, selectSaveSlot} from "./save-slots.js";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js";
 import {progressStorage} from "./save-storage.js";
 
 const minPasswordLength = 8;
@@ -1216,7 +1216,19 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     user = next;
     if (changed) {
       friends?.refreshTown();
-      refresh(); // Always re-read the newly activated slot, even while charselect is hidden at startup; otherwise it keeps the guest slot's empty character list.
+      refresh();
+      // The main UI loads its character list once at startup, before auth
+      // activates the account slot, and refresh() only redraws that stale
+      // list. The slot prefix is now persisted (save-slots.js), so reload
+      // once when it changes and startup will read the account slot.
+      try {
+        const guardKey = "ro-survivors.slot-reload.v1";
+        if (sessionStorage.getItem(guardKey) !== savePrefix()) {
+          sessionStorage.setItem(guardKey, savePrefix());
+          location.reload();
+          return;
+        }
+      } catch { /* Storage unavailable. */ }
     }
     document.body.classList.toggle("cloud-player", Boolean(user));
     renderProfileName();

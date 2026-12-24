@@ -52,12 +52,15 @@ if (typeof window !== "undefined") {
   try { legacy = bindLegacySlot(localStorage); } catch { /* Storage unavailable. */ }
 }
 export const guestPrefix = legacy ? slotPrefix + "guest:" : "";
+const activeSlotKey = "ro-survivors.active-slot.v1";
 let activePrefix = guestPrefix;
+try { activePrefix = localStorage.getItem(activeSlotKey) ?? guestPrefix; } catch { /* Storage unavailable. */ }
 
 export function selectSaveSlot(storageKey, owner) {
   const id = owner ? accountSlot(storageKey, owner) : guestPrefix;
   const inherited = owner && legacy?.id === id;
   activePrefix = inherited ? "" : id;
+  try { localStorage.setItem(activeSlotKey, activePrefix); } catch { /* Storage unavailable. */ }
   return {id, previous: inherited ? legacy.base : null};
 }
 
