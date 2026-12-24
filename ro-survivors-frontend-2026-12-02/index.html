@@ -40,9 +40,9 @@
         window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
           "./standalone-cloud-save.js?v=20261224cloud17",
           "./standalone-gm.js?v=20261224cloud17",
-          "./standalone-grants.js?v=20261223gm15",
-          "./standalone-leaderboard.js?v=20261221idb1",
-          "./standalone-trade.js?v=20261221idb1",
+          "./standalone-grants.js?v=20261224cloud17",
+          "./standalone-leaderboard.js?v=20261224cloud17",
+          "./standalone-trade.js?v=20261224cloud17",
           "./standalone-daily.js?v=20261221idb1"
         ];
         var started = false;

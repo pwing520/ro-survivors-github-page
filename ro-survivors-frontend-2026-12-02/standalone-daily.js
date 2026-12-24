@@ -4,7 +4,7 @@
 // 扭蛋數量與第 7 天王卡，寫入 daily_claims（主鍵防重領），前端只套用回傳
 // reward。隨機獎勵在畫面上只寫「？？」，不顯示範圍；王卡只寫「隨機王卡」。
 // 之後想再看簽到頁：找節慶主持人（或卡普拉職員）對話，面板裡有「每日簽到」。
-import { progressStorage } from "./save-storage.js";
+import { progressStorage } from "./save-storage.js?v=20261224cloud17";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 // 每天加 1 件金色傳說裝備（quality 4 / tier 2，伺服器隨機抽一般裝備，

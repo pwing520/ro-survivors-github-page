@@ -6,7 +6,7 @@
 // payload 格式同全服發放，另加 gearEntries（保留裝備詞綴/插卡的完整條目）：
 // {kafra, dust, zeny, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty},
 // gearEntries:[inventoryEntry...]}
-import { progressStorage } from "./save-storage.js";
+import { progressStorage } from "./save-storage.js?v=20261224cloud17";
 const accountKey = "ro-survivors.account.v1";
 const charactersKey = "ro-survivors.characters.v1";
 const MATERIAL_NAMES = {

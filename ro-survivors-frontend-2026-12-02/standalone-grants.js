@@ -3,7 +3,7 @@
 // account.claimedGrants（隨雲端存檔同步）、領取後 reload 前先寫入兩者。
 // payload 格式：{kafra, dust, materials:{id:qty}, cards:{id:qty}, jewels:{id:qty},
 //   gear:[{itemId,qty,quality,tier}], title:"稱號"}
-import { progressStorage } from "./save-storage.js";
+import { progressStorage } from "./save-storage.js?v=20261224cloud17";
 const accountKey = "ro-survivors.account.v1";
 
 const readAccount = () => {

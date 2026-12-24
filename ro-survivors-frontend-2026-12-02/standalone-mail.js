@@ -1,6 +1,6 @@
-import {mailKey, progressStorage, validLetterId, validMailState} from "./save-storage.js";
+import {mailKey, progressStorage, validLetterId, validMailState} from "./save-storage.js?v=20261224cloud17";
 import {createSupportMailbox} from "./standalone-support-mail.js";
-import {saveKey} from "./save-slots.js";
+import {saveKey} from "./save-slots.js?v=20261224cloud17";
 
 // mail.json is public. Only plain text notices are accepted, never account
 // data, HTML or instructions for changing the inventory.

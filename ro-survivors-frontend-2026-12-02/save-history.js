@@ -1,4 +1,4 @@
-import {saveKey} from "./save-slots.js";
+import {saveKey} from "./save-slots.js?v=20261224cloud17";
 
 // Keep the existing history database independent of active progress. Update
 // the list atomically so a failed write cannot drop the oldest backup.
