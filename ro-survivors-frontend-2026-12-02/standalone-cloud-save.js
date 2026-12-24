@@ -207,7 +207,7 @@ async function init() {
     <section data-cloud-section="friends"><h3>好友</h3><div data-cloud-friends>載入中…</div></section>
     <section data-cloud-section="history"><h3>雲端歷史備份</h3><div data-cloud-history>載入中…</div></section>
     <section data-cloud-section="backup-time"><h3>雲端備份時間</h3><div data-cloud-backup-time>—</div></section>
-    <section data-cloud-section="auto-sync"><h3>自動同步狀態</h3><div data-cloud-sync>自動同步已啟用（登入後每 5 分鐘（戰鬥中不驗證不上傳，結算回城鎮上傳）檢查，離開頁面時也會同步）</div><span data-cloud-status-slot></span></section>
+    <section data-cloud-section="auto-sync"><h3>自動同步狀態</h3><div data-cloud-sync>自動同步已啟用（登入後每 30 分鐘（戰鬥中不驗證不上傳，結算回城鎮上傳）檢查，離開頁面時也會同步）</div><span data-cloud-status-slot></span></section>
     <div data-cloud-footer style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div></div>`;
   cloudPanel.style.display = "none";
   const cloudRefreshButton = document.createElement("button");
@@ -656,7 +656,7 @@ async function init() {
   });
   setInterval(() => {
     if (document.visibilityState === "visible" && !reconcilePromise) void upload(false);
-  }, 300_000);
+  }, 1_800_000);
 }
 
 init().catch(error => console.error("Cloud save init", error));
