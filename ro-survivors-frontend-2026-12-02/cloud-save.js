@@ -337,7 +337,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let pendingEntry;
   let guildReturn;
   const gameReady = new MutationObserver(enterCharacters);
-  const play = config.saveProtection ? createCloudPlay({
+  const play = false ? createCloudPlay({
     getClient: () => client, storageKey, label, setPlayBlocked, confirmedImports: config.confirmedImports,
     onLeaseChange: () => { if (!play.friendLease()) whispers.clear(); friends?.refreshTown(); guilds?.leaseChanged(); },
     onGuild: config.guildsEnabled ? kind => guilds?.receive(kind) : null,
