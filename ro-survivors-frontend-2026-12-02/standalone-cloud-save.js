@@ -145,7 +145,7 @@ function applySave(save) {
     .filter(key => previous.get(key) !== next.get(key)));
   try {
     for (const key of changed) progressStorage.removeItem(savePrefix() + key);
-    for (const key of changed) if (next.has(key)) progressStorage.setItem(savePrefix() + key, next.get(key));
+    for (const key of changed) if (next.has(key)) progressStorage.setItem(savePrefix() + key, next.get(key)); try { localStorage.setItem(savePrefix() + key, next.get(key)); } catch {}
   } catch (error) {
     for (const key of changed) progressStorage.removeItem(savePrefix() + key);
     for (const key of changed) if (previous.has(key)) progressStorage.setItem(savePrefix() + key, previous.get(key));
