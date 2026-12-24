@@ -37,9 +37,9 @@
       // Fork modules (cloud save / GM / grants / leaderboard / trade / daily):
       // load after the main game is idle so they never compete with first load.
       (function () {
-        var mods = [
-          "./standalone-cloud-save.js?v=20261224cloud11",
-          "./standalone-gm.js?v=20261224gm22",
+        window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",String(e.message||"")+" "+String(e.filename||""))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",String(e.reason&&e.reason.message||e.reason||""))}catch(_){}});var mods = [
+          "./standalone-cloud-save.js?v=20261224cloud12",
+          "./standalone-gm.js?v=20261224gm23",
           "./standalone-grants.js?v=20261223gm15",
           "./standalone-leaderboard.js?v=20261221idb1",
           "./standalone-trade.js?v=20261221idb1",

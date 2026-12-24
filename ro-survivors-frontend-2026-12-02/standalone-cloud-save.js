@@ -237,7 +237,7 @@ async function init() {
         const chars = charactersOf(cloud.data).length; // cloud.data is the save object; characters live at cloud.data.data[charactersKey]
         backupTimeEl.textContent = when;
         const localChars = charactersOf(makeSave(readProgress()));
-      historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個 · 本機 " + localChars.length + " 個 [" + localChars.map(c => (c.name || "?") + ":id=" + Boolean(c.id) + ",look=" + Boolean(c.look)).join(", ") + "] prefix=" + JSON.stringify(savePrefix());
+      historyEl.textContent = "雲端備份 " + when + " · 角色 " + chars + " 個 · 本機 " + localChars.length + " 個 [" + localChars.map(c => (c.name || "?") + ":id=" + Boolean(c.id) + ",look=" + Boolean(c.look)).join(", ") + "] prefix=" + JSON.stringify(savePrefix()) + " err=" + (localStorage.getItem("ro-diag-error") || "");
       } else { backupTimeEl.textContent = "尚無雲端備份"; historyEl.textContent = "尚無雲端備份"; }
     } catch (error) { historyEl.textContent = "雲端備份讀取失敗：" + (error.message || error); }
     try {
