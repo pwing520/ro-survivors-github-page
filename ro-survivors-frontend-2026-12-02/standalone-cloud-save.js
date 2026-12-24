@@ -1,7 +1,7 @@
 // 南門朋友專屬雲端存檔：接現有 Supabase saves，保留登入與自動同步。
 // 不做本機存檔數值比對：朋友修改後可直接上傳，不還原、不擋上傳。
 // 介面採上游雲端存檔面板樣式（左上已登入、右上存檔按鈕）。
-const restoredMessageKey = "ro-cloud-restored-message";
+const restoredMessageKey = "ro-cloud-restored-message"; const visibleEl = id => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; }; const inBattle = () => visibleEl("hud") || document.body.classList.contains("party-battle"); const inTown = () => visibleEl("lobby-ui"); const onCharSelect = () => visibleEl("charselect-ui");
 
 const amountOf = value => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 const accountOf = save => save?.data?.["ro-survivors.account.v1"] ?? {};
@@ -656,7 +656,7 @@ async function init() {
   });
   setInterval(() => {
     if (document.visibilityState === "visible" && !reconcilePromise) void upload(false);
-  }, 60_000);
+  }, 300_000);
 }
 
 init().catch(error => console.error("Cloud save init", error));
