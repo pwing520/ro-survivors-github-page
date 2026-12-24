@@ -54,14 +54,14 @@ if (typeof window !== "undefined") {
 export const guestPrefix = ""; // 單一來源：所有帳號共用同一本機槽位，避免選角讀到空訪客槽
 const activeSlotKey = "ro-survivors.active-slot.v1";
 let activePrefix = guestPrefix;
-activePrefix = "";
+activePrefix = typeof id === "string" ? id : (() => { try { return localStorage.getItem(activeSlotKey) || guestPrefix; } catch { return guestPrefix; } })(); // fix48: 主 bundle 以 saveKey 讀 account/characters，必須指向登入帳號槽而非空訪客槽
 
 export function selectSaveSlot(storageKey, owner) {
   const id = owner ? accountSlot(storageKey, owner) : guestPrefix;
-  const inherited = owner && legacy?.id === id;
-  activePrefix = "";
+  const inherited = owner && legacy?.id === id; const prevPrefix = activePrefix;
+  activePrefix = typeof id === "string" ? id : (() => { try { return localStorage.getItem(activeSlotKey) || guestPrefix; } catch { return guestPrefix; } })(); // fix48: 主 bundle 以 saveKey 讀 account/characters，必須指向登入帳號槽而非空訪客槽
   try { localStorage.setItem(activeSlotKey, activePrefix); } catch { /* Storage unavailable. */ }
-  return {id, previous: inherited ? legacy.base : null};
+  if (prevPrefix !== id) { try { if (sessionStorage.getItem("ro-fix48-slot") !== id) { sessionStorage.setItem("ro-fix48-slot", id); setTimeout(() => location.reload(), 350); } } catch {} } return {id, previous: inherited ? legacy.base : null};
 }
 
 export const savePrefix = () => activePrefix;
