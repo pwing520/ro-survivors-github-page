@@ -61,7 +61,7 @@ function mergeCloudOnlyCharacters(local, cloud) {
 function readProgress() {
   const entries = new Map();
   for (const key of progressStorage.keys()) {
-    const prefix = savePrefix(); const plain = key.startsWith(prefix) ? key.slice(prefix.length) : null; if (plain && isProgressKey(plain)) entries.set(plain, progressStorage.getItem(key));
+    const prefix = savePrefix(); const plain = key.startsWith("ro-survivors.slot.v1:") ? null : key.startsWith(prefix) ? key.slice(prefix.length) : null; if (plain && isProgressKey(plain)) entries.set(plain, progressStorage.getItem(key));
   }
   return entries;
 }
