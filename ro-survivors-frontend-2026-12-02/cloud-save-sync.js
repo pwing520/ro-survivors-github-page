@@ -23,7 +23,7 @@ export function createCheckpointBudget() {
     updated = now;
   }
   return {
-    delay(now) {
+    delay(now) { const h = document.getElementById("hud"); if ((h && !h.hidden && h.getClientRects().length > 0) || document.body.classList.contains("in-standalone-party-battle")) return 300000;
       refill(now);
       return Math.max(0, interval - credit);
     },
