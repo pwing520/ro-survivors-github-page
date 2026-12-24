@@ -68,7 +68,7 @@ export function createCharacterPreviews(index, valid, load) {
 
 // Slots are rebuilt on selection, move, rename and import. Never update a
 // previous canvas if its images finish loading after it has been replaced.
-export async function renderCharacterSlot(canvas, selected, previews, job, look, gear, renderer) {
+export async function renderCharacterSlot(canvas, selected, previews, job, look, gear, renderer) { look = Object.assign({gender:"m",hair:1,hairColor:0,cloth:0}, look || {}); gear = gear || {};
   const {compose, bounds, draw, animate} = renderer;
   const {headTop,headMid,headLow,cart} = gear;
   const standing = {headTop,headMid,headLow,cart};
