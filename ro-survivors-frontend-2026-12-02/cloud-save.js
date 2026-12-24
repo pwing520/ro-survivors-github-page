@@ -1230,6 +1230,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         }
       } catch { /* Storage unavailable. */ }
     }
+    try { const guardKey = "ro-survivors.slot-reload.v1"; if (sessionStorage.getItem(guardKey) !== savePrefix()) { sessionStorage.setItem(guardKey, savePrefix()); location.reload(); return; } } catch {}
     document.body.classList.toggle("cloud-player", Boolean(user));
     renderProfileName();
   }
