@@ -738,3 +738,29 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
     if(seenUI&&text.length<300){blackTicks++;if(blackTicks>=2){var last=+sessionStorage.getItem('fix42-black-reload')||0;if(Date.now()-last>20000){sessionStorage.setItem('fix42-black-reload',String(Date.now()));location.reload();}}}
   },1000);
 })();
+// fix43: main bundle reads slot-prefixed progressStorage (IndexedDB); cloud/GM write plain
+// localStorage keys. Merge equipment both ways, write both, reload once if IDB was poorer.
+(function(){
+  var tries=0;
+  function parse(v){try{return JSON.parse(v);}catch(e){return null;}}
+  function score(list){if(!Array.isArray(list))return -1;return list.reduce(function(s,c){return s+((c&&c.equipped)?Object.values(c.equipped).filter(Boolean).length*100:0)+((c&&Array.isArray(c.inventory))?c.inventory.length:0);},0);}
+  function sync(){
+    tries++;
+    var prefix='';try{prefix=savePrefix()||'';}catch(e){}
+    var ck='ro-survivors.characters.v1',ak='ro-survivors.account.v1';
+    var plain=parse(localStorage.getItem(ck));
+    var idb=null;try{idb=parse(progressStorage.getItem(prefix+ck));}catch(e){}
+    if(location.search.indexOf('diag')>=0){var d=document.getElementById('fix42-diag');if(d)d.textContent+='\nFIX43 prefix='+prefix+' plainScore='+score(plain)+' idbScore='+score(idb)+' plainChars='+(Array.isArray(plain)?plain.length:'-')+' idbChars='+(Array.isArray(idb)?idb.length:'-');}
+    if(!Array.isArray(plain)||!plain.length)return;
+    if(score(plain)>score(idb)){
+      try{progressStorage.setItem(prefix+ck,JSON.stringify(plain));}catch(e){}
+      var acct=localStorage.getItem(ak);if(acct){try{progressStorage.setItem(prefix+ak,acct);}catch(e){}}
+      var hash=prefix+score(plain);
+      if(sessionStorage.getItem('fix43-reloaded')!==hash){sessionStorage.setItem('fix43-reloaded',hash);setTimeout(function(){location.reload();},800);}
+    }else if(Array.isArray(idb)&&score(idb)>score(plain)){
+      localStorage.setItem(ck,JSON.stringify(idb));
+    }
+  }
+  try{sync();}catch(e){console.warn('fix43 sync',e);}
+  var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);
+})();
