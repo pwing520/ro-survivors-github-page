@@ -4,8 +4,8 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud10";
-import {progressStorage} from "./save-storage.js?v=20261224cloud10";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261224cloud11";
+import {progressStorage} from "./save-storage.js?v=20261224cloud11";
 
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
