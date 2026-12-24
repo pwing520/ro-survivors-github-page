@@ -821,3 +821,29 @@ setTimeout(show,2500);})();
   if(hasUI){seen=true;ticks=0;return;}
   if(seen&&text.length<300){ticks++;if(ticks>=2){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
 },1000);})();
+// fix47: account.v1 plain was null; rebuild from richest account-like object
+// (backup/cloud shapes) + union inventory, write plain+IDB repeatedly.
+(function(){var tries=0;function p(v){try{return JSON.parse(v);}catch(e){return null;}}
+function keyOf(it){return it&&(it.uid||it.id||it.itemId||JSON.stringify(it));}
+function collect(node,accts,items,depth){if(!node||typeof node!=='object'||depth>7)return;
+ if(Array.isArray(node)){node.forEach(function(x){collect(x,accts,items,depth+1);});return;}
+ if(Array.isArray(node.inventory)){node.inventory.forEach(function(it){if(it&&typeof it==='object')items.push(it);});
+  if(node.kafra!==undefined||node.dust!==undefined||node.materials||node.cards||node.zeny!==undefined)accts.push(node);}
+ Object.values(node).forEach(function(x){collect(x,accts,items,depth+1);});}
+function sync(){tries++;var accts=[],items=[];
+ for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;collect(p(localStorage.getItem(k)),accts,items,0);}
+ accts.sort(function(a,b){return Object.keys(b).length-Object.keys(a).length;});
+ var base=accts[0]?JSON.parse(JSON.stringify(accts[0])):{};
+ if(!Array.isArray(base.inventory))base.inventory=[];
+ var have={};base.inventory.forEach(function(it){have[keyOf(it)]=1;});
+ items.forEach(function(it){var kk=keyOf(it);if(kk&&!have[kk]){base.inventory.push(it);have[kk]=1;}});
+ var prefix='';try{prefix=savePrefix()||'';}catch(e){}
+ var cur=p(localStorage.getItem('ro-survivors.account.v1'));
+ var curInv=cur&&Array.isArray(cur.inventory)?cur.inventory.length:0;
+ if(location.search.indexOf('diag')>=0&&tries===1){var d=document.getElementById('fix42-diag');if(d)d.textContent+='\nFIX47 acctKeys='+Object.keys(base).join(',')+' inv='+base.inventory.length+' curInv='+curInv;}
+ if(base.inventory.length>curInv||!cur){localStorage.setItem('ro-survivors.account.v1',JSON.stringify(base));
+  try{progressStorage.setItem(prefix+'ro-survivors.account.v1',JSON.stringify(base));}catch(e){}
+  var hash='acct'+base.inventory.length;
+  if(sessionStorage.getItem('fix47-reloaded')!==hash){sessionStorage.setItem('fix47-reloaded',hash);setTimeout(function(){location.reload();},800);}}}
+try{sync();}catch(e){console.warn('fix47',e);}
+var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);})();
