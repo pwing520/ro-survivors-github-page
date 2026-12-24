@@ -1,7 +1,7 @@
 // 南門朋友專屬雲端存檔：接現有 Supabase saves，保留登入與自動同步。
 // 不做本機存檔數值比對：朋友修改後可直接上傳，不還原、不擋上傳。
 // 介面採上游雲端存檔面板樣式（左上已登入、右上存檔按鈕）。
-const restoredMessageKey = "ro-cloud-restored-message"; const visibleEl = id => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; }; const inBattle = () => visibleEl("hud") || document.body.classList.contains("party-battle"); const inTown = () => visibleEl("lobby-ui"); const onCharSelect = () => visibleEl("charselect-ui");
+const restoredMessageKey = "ro-cloud-restored-message"; const visibleEl = id => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; }; const inBattle = () => visibleEl("hud") || document.body.classList.contains("in-standalone-party-battle"); const inTown = () => visibleEl("lobby-ui"); const onCharSelect = () => visibleEl("charselect");
 
 const amountOf = value => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 const accountOf = save => save?.data?.["ro-survivors.account.v1"] ?? {};
@@ -724,7 +724,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
     if(changed){
       localStorage.setItem(charsKey,JSON.stringify(curChars));
       var hash=curChars.map(function(c){return c.name+eqCount(c)+'/'+invCount(c);}).join('|');
-      if(sessionStorage.getItem('fix42-reloaded')!==hash){sessionStorage.setItem('fix42-reloaded',hash);setTimeout(function(){location.reload();},600);}
+      if(!document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')&&sessionStorage.getItem('fix42-reloaded')!==hash){sessionStorage.setItem('fix42-reloaded',hash);setTimeout(function(){location.reload();},600);}
     }
     return changed;
   }
@@ -756,7 +756,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
       try{progressStorage.setItem(prefix+ck,JSON.stringify(plain));}catch(e){}
       var acct=localStorage.getItem(ak);if(acct){try{progressStorage.setItem(prefix+ak,acct);}catch(e){}}
       var hash=prefix+score(plain);
-      if(sessionStorage.getItem('fix43-reloaded')!==hash){sessionStorage.setItem('fix43-reloaded',hash);setTimeout(function(){location.reload();},800);}
+      if(!document.querySelector('#hud:not([hidden]),#lobby-ui:not([hidden])')&&sessionStorage.getItem('fix43-reloaded')!==hash){sessionStorage.setItem('fix43-reloaded',hash);setTimeout(function(){location.reload();},800);}
     }else if(Array.isArray(idb)&&score(idb)>score(plain)){
       localStorage.setItem(ck,JSON.stringify(idb));
     }
