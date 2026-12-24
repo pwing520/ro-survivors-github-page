@@ -733,9 +733,9 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
   setInterval(function(){
     var hasCanvas=!!document.querySelector('canvas');
     var text=(document.body&&document.body.innerText)||'';
-    var hasUI=hasCanvas||text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0;
+    var hasUI=hasCanvas||text.indexOf('正在進入')>=0||text.indexOf('普隆德拉')>=0||text.indexOf('載入')>=0||text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0;
     if(hasUI){seenUI=true;blackTicks=0;return;}
-    if(seenUI&&text.length<300){blackTicks++;if(blackTicks>=2){var last=+sessionStorage.getItem('fix42-black-reload')||0;if(Date.now()-last>20000){sessionStorage.setItem('fix42-black-reload',String(Date.now()));location.reload();}}}
+    if(seenUI&&text.length<300){blackTicks++;if(blackTicks>=90){var last=+sessionStorage.getItem('fix42-black-reload')||0;if(Date.now()-last>20000){sessionStorage.setItem('fix42-black-reload',String(Date.now()));location.reload();}}}
   },1000);
 })();
 // fix43: main bundle reads slot-prefixed progressStorage (IndexedDB); cloud/GM write plain
@@ -796,7 +796,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
         localStorage.setItem(k,JSON.stringify(base));
         try{progressStorage.setItem(prefix+k,JSON.stringify(base));}catch(e){}
         var hash=k+base.inventory.length;
-        if(sessionStorage.getItem('fix44-reloaded')!==hash){sessionStorage.setItem('fix44-reloaded',hash);setTimeout(function(){location.reload();},800);}
+        var done44=(sessionStorage.getItem('fix44-reloaded')||'').split('|');if(done44.indexOf(hash)<0){done44.push(hash);sessionStorage.setItem('fix44-reloaded',done44.join('|'));setTimeout(function(){location.reload();},800);}
       }
     });
   }
@@ -808,7 +808,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
 function show(){var d=document.getElementById('fix42-diag');if(!d)return;
 ['ro-survivors.account.v1','ro-survivors.profile.v1'].forEach(function(k){var v=p(localStorage.getItem(k));d.textContent+='\nFIX45 '+k+' keys='+(v?Object.keys(v).join(','):'null')+' inv0='+JSON.stringify(v&&v.inventory&&v.inventory[0]).slice(0,220);});
 var chars=p(localStorage.getItem('ro-survivors.characters.v1'))||[];
-chars.forEach(function(c){d.textContent+='\nFIX45 char '+c.name+' keys='+Object.keys(c).join(',')+' eq='+JSON.stringify(c.equipped).slice(0,220)+' inv0='+JSON.stringify(c.inventory&&c.inventory[0]).slice(0,220);});
+chars.forEach(function(c){d.textContent+='\nFIX45 char '+c.name+' keys='+Object.keys(c).join(',')+' eq='+JSON.stringify(c.equipped||null).slice(0,220)+' inv0='+JSON.stringify((c.inventory&&c.inventory[0])||null).slice(0,220);});
 var bk=p(localStorage.getItem('ro-survivors.gm-backup.latest'));
 d.textContent+='\nFIX45 backup keys='+(bk?Object.keys(bk).join(','):'null');
 if(bk)Object.keys(bk).forEach(function(k){var v=bk[k];if(v&&typeof v==='object')d.textContent+='\nFIX45 backup.'+k+' '+(Array.isArray(v)?'arr'+v.length:Object.keys(v).join(','));});
@@ -817,9 +817,9 @@ setTimeout(show,2500);})();
 // fix46: black screen keeps a cleared canvas, so judge by UI text only.
 (function(){var seen=false,ticks=0;setInterval(function(){
   var text=(document.body&&document.body.innerText)||'';
-  var hasUI=text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0||text.indexOf('角色 C')>=0;
+  var hasUI=text.indexOf('正在進入')>=0||text.indexOf('普隆德拉')>=0||text.indexOf('載入')>=0||text.indexOf('開始遊戲')>=0||text.indexOf('切換角色')>=0||text.indexOf('選擇角色')>=0||text.indexOf('角色 C')>=0;
   if(hasUI){seen=true;ticks=0;return;}
-  if(seen&&text.length<300){ticks++;if(ticks>=2){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
+  if(seen&&text.length<300){ticks++;if(ticks>=90){var last=+sessionStorage.getItem('fix46-black')||0;if(Date.now()-last>15000){sessionStorage.setItem('fix46-black',String(Date.now()));location.reload();}}}
 },1000);})();
 // fix47: account.v1 plain was null; rebuild from richest account-like object
 // (backup/cloud shapes) + union inventory, write plain+IDB repeatedly.
