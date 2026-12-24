@@ -803,3 +803,14 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
   try{sync();}catch(e){console.warn('fix44 sync',e);}
   var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);
 })();
+// fix45 diag: shapes of account/profile/character/equipped/inventory item
+(function(){if(location.search.indexOf('diag')<0)return;function p(v){try{return JSON.parse(v);}catch(e){return null;}}
+function show(){var d=document.getElementById('fix42-diag');if(!d)return;
+['ro-survivors.account.v1','ro-survivors.profile.v1'].forEach(function(k){var v=p(localStorage.getItem(k));d.textContent+='\nFIX45 '+k+' keys='+(v?Object.keys(v).join(','):'null')+' inv0='+JSON.stringify(v&&v.inventory&&v.inventory[0]).slice(0,220);});
+var chars=p(localStorage.getItem('ro-survivors.characters.v1'))||[];
+chars.forEach(function(c){d.textContent+='\nFIX45 char '+c.name+' keys='+Object.keys(c).join(',')+' eq='+JSON.stringify(c.equipped).slice(0,220)+' inv0='+JSON.stringify(c.inventory&&c.inventory[0]).slice(0,220);});
+var bk=p(localStorage.getItem('ro-survivors.gm-backup.latest'));
+d.textContent+='\nFIX45 backup keys='+(bk?Object.keys(bk).join(','):'null');
+if(bk)Object.keys(bk).forEach(function(k){var v=bk[k];if(v&&typeof v==='object')d.textContent+='\nFIX45 backup.'+k+' '+(Array.isArray(v)?'arr'+v.length:Object.keys(v).join(','));});
+}
+setTimeout(show,2500);})();
