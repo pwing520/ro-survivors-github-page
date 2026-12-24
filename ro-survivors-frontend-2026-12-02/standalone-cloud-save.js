@@ -847,3 +847,7 @@ function sync(){tries++;if(document.querySelector('#hud:not(.hidden),#lobby-ui:n
   if(!document.querySelector('#hud:not(.hidden),#lobby-ui:not(.hidden)')&&sessionStorage.getItem('fix47-reloaded')!==hash){sessionStorage.setItem('fix47-reloaded',hash);setTimeout(function(){location.reload();},800);}}}
 try{sync();}catch(e){console.warn('fix47',e);}
 var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);},2000);})();
+
+// fix66: restore full-map vacuum during the 15s victory loot countdown (lootUntil/closeAt), upstream 2.9 merge.
+(function(){setInterval(function(){try{var w=window.expedition&&window.expedition.world&&window.expedition.world();if(w&&typeof w.vacuum==='function'&&w.lootUntil>w.time&&w.closeAt>w.time)w.vacuum();}catch(e){}},250);})();
+(function(){var found=null;setInterval(function(){try{if(!found||typeof found.vacuum!=='function'){for(var k in window){try{var v=window[k];if(v&&typeof v==='object'&&typeof v.vacuum==='function'&&'lootUntil' in v&&'closeAt' in v){found=v;break;}if(v&&typeof v==='object'&&typeof v.world==='function'){var w=v.world();if(w&&typeof w.vacuum==='function'&&'lootUntil' in w){found=w;break;}}}catch(e){}}}if(found&&found.lootUntil>found.time&&found.closeAt>found.time)found.vacuum();}catch(e){}},500);})();
