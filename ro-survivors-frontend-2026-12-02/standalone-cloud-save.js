@@ -10,6 +10,18 @@ const charactersOf = save => {
   return Array.isArray(list) ? list : [];
 };
 const charactersKey = "ro-survivors.characters.v1";
+// The character-select UI filters out entries without id/look (Tn in the
+// main bundle), so a cloud character missing either shows as 0/15 even
+// though the save holds it. Fill defaults instead of dropping it.
+const normalizeCharacters = save => {
+  let changed = false;
+  charactersOf(save).forEach((c, i) => {
+    if (!c || typeof c !== "object") return;
+    if (!c.id) { c.id = `char-${i}-${c.name || "unnamed"}`; changed = true; }
+    if (!c.look) { c.look = {}; changed = true; }
+  });
+  return changed;
+};
 import { progressStorage } from "./save-storage.js"; import { savePrefix } from "./save-slots.js";
 const progressKeys = new Set([
   charactersKey,
@@ -125,7 +137,7 @@ function applySave(save) {
   if (!save || save.format !== "ro-survivors-save" || save.version !== 1 || !save.data) {
     throw new Error("Invalid cloud save");
   }
-  const previous = readProgress();
+  normalizeCharacters(save);  const previous = readProgress();
   const next = new Map(Object.entries(save.data)
     .filter(([key]) => isProgressKey(key))
     .map(([key, value]) => [key, JSON.stringify(value)]));
@@ -369,7 +381,9 @@ async function init() {
 
   async function reconcileOnce() {
     try {
-      const cloud = await fetchCloud();
+      const localSave = makeSave(readProgress());
+    if (normalizeCharacters(localSave)) { applySave(localSave); location.reload(); return true; }
+    const cloud = await fetchCloud();
       // claimedGrants / claimedTrades 以聯集為準：刪掉本機領取記錄也領不到第二次（伺服器另有記錄）
       const cloudAccount = accountOf(cloud?.data);
       const claimedFields = ["claimedGrants", "claimedTrades", "claimedDaily"]
