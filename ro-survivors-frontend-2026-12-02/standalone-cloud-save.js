@@ -32,7 +32,7 @@ import { progressStorage } from "./save-storage.js?v=20261224fix48"; import { sa
 ]);
 const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
 const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
-const metaKey = "ro-survivors.cloud.v1"; const restorePendingKey = "ro-survivors.standalone.restore-pending.v1"; const restoredAfter = clearedAt => { try { const at = Number(localStorage.getItem(restorePendingKey) || 0); const cleared = Date.parse(clearedAt || ""); return at > 0 && (!Number.isFinite(cleared) || at > cleared); } catch { return false; } }; window.addEventListener("ro-local-save-replaced", () => { try { const importedAt = String(Date.now()); localStorage.setItem(restorePendingKey, importedAt); localStorage.setItem("ro-cloud-import-pending", importedAt); } catch {} setTimeout(() => { try { void reconcileOnce(); } catch {} }, 0); });
+const metaKey = "ro-survivors.cloud.v1"; const restorePendingKey = "ro-survivors.standalone.restore-pending.v1"; const restoredAfter = clearedAt => { try { const at = Number(localStorage.getItem(restorePendingKey) || 0); const cleared = Date.parse(clearedAt || ""); return at > 0 && (!Number.isFinite(cleared) || at > cleared); } catch { return false; } }; globalThis.window?.addEventListener?.("ro-local-save-replaced", () => { try { const importedAt = String(Date.now()); localStorage.setItem(restorePendingKey, importedAt); localStorage.setItem("ro-cloud-import-pending", importedAt); } catch {} setTimeout(() => { try { void reconcileOnce(); } catch {} }, 0); });
 
 // 多裝置多角色：舊裝置上傳時，雲端若有本機沒有的角色（另一裝置新練），
 // 合併保留那些角色（及其 run/stages-seen）再上傳，避免整包覆蓋讓角色消失。
@@ -56,6 +56,35 @@ function mergeCloudOnlyCharacters(local, cloud) {
     }
   }
   return { save: { ...local, data }, added: missing.length };
+}
+
+// fix69: 兩邊都變更時合併，不讓舊雲端整包覆蓋較新本機（城鎮配點/天賦/裝備/插卡）。
+// 同角色以本機為準（剛改的配點），但雲端非空裝備槽補本機空槽；帳號卡片/背包聯集取最大，貨幣取最大。
+function mergeSaves(local, cloud) {
+  if (!cloud?.data) return local;
+  const cloudChars = new Map(charactersOf(cloud).map(c => [String(c?.id ?? c?.name ?? ""), c]));
+  const seen = new Set();
+  const chars = charactersOf(local).map(c => {
+    const id = String(c?.id ?? c?.name ?? ""); seen.add(id);
+    const other = cloudChars.get(id);
+    if (!other) return c;
+    const equipped = { ...(other.equipped || {}) };
+    for (const [slot, item] of Object.entries(c.equipped || {})) if (item) equipped[slot] = item;
+    return { ...other, ...c, equipped };
+  });
+  for (const c of charactersOf(cloud)) {
+    const id = String(c?.id ?? c?.name ?? "");
+    if (id && !seen.has(id)) chars.push(c);
+  }
+  const base = mergeCloudOnlyCharacters({ ...local, data: { ...local.data, [charactersKey]: chars } }, cloud);
+  const data = { ...(base ? base.save.data : local.data), [charactersKey]: chars };
+  const la = accountOf(local), ca = accountOf(cloud);
+  const account = { ...ca, ...(data["ro-survivors.account.v1"] || la) };
+  for (const f of ["claimedGrants", "claimedTrades", "claimedDaily"])
+    account[f] = [...new Set([...(la[f] ?? []), ...(ca[f] ?? [])])];
+  data["ro-survivors.account.v1"] = account;
+  for (const [k, v] of Object.entries(cloud.data)) if (!(k in data)) data[k] = v;
+  return { ...local, data };
 }
 
 function readProgress() {
@@ -280,6 +309,19 @@ async function init() {
     for (const selector of [".sp-top-links", "#lobby-place", "#lobby-quick"]) { const el = document.querySelector(selector); if (!elementVisible(el)) continue; const rect = el.getBoundingClientRect(); if (rect.right > window.innerWidth - 240 && rect.bottom >= top - 8) top = Math.max(top, Math.ceil(rect.bottom) + 8); }
     loginButton.style.top = top + "px";
   };
+  // fix69 checkpoint: 城鎮/選角改素質天賦裝備插卡後，偵測存檔變更就防抖上傳，
+  // 不等 5 分鐘定時或離開頁面，避免重載時被舊雲端覆蓋。戰鬥中不上傳。
+  let checkpointTimer = null, checkpointHash = null;
+  setInterval(() => {
+    if (!user || busy || inBattle() || document.visibilityState !== "visible") return;
+    if (!inTown() && !onCharSelect()) return;
+    const rawHash = hashEntries(readProgress());
+    if (rawHash === lastRawHash || rawHash === checkpointHash) return;
+    checkpointHash = rawHash;
+    clearTimeout(checkpointTimer);
+    checkpointTimer = setTimeout(() => { checkpointHash = null; void upload(false); }, 2500);
+  }, 4000);
+  window.addEventListener("pagehide", () => { if (user && !inBattle()) void upload(false); });
   setInterval(updateSaveButton, 400); let fix63WasBattle = false; setInterval(() => { const b = inBattle(); if (fix63WasBattle && !b && (inTown() || onCharSelect())) setTimeout(() => void upload(false), 2500); fix63WasBattle = b; }, 1000); setInterval(() => { if (!inBattle()) void upload(false); }, 300000);
   window.addEventListener("resize", updateSaveButton);
   const render = () => {
@@ -333,8 +375,8 @@ async function init() {
       const { error } = await client.from("saves")
         .upsert({ user_id: user.id, data: saveToUpload, updated_at: updatedAt });
       if (error) throw error;
-      writeMeta({ hash, cloudUpdatedAt: normalizeTime(updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
-      lastRawHash = rawHash;
+      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
+      lastRawHash = saveToUpload === save ? rawHash : null;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
     } catch (error) {
@@ -456,18 +498,13 @@ async function init() {
       await progressStorage.flush(); location.reload();
       return true;
     }
-    // 兩邊都有變更（或第一次登入且兩邊不同）：讓玩家選；
-      const useCloud = confirm(
-        `雲端存檔（${new Date(cloud.updated_at).toLocaleString()}）與本機存檔不同。\n` +
-        "按「確定」用雲端存檔（會先自動備份本機），按「取消」保留本機並上傳覆蓋雲端（另一裝置獨有角色會保留）。");
-      if (useCloud) {
-        if (!isEmptySave(localSave)) backupLocal();
-        applySave(cloud.data);
-        writeMeta({ hash: cloudHash, cloudUpdatedAt });
-        await progressStorage.flush(); location.reload();
-      } else {
-        await upload(true, cloud);
-      }
+    // fix69: 兩邊都有變更（或第一次登入且兩邊不同）一律合併：
+    // 本機配點/天賦保留，雲端獨有角色/卡片/背包補回，合併後上傳。
+    // 不再跳確認、不再讓舊雲端整包覆蓋較新本機。
+    if (!isEmptySave(localSave)) backupLocal();
+    applySave(mergeSaves(localSave, cloud));
+    await progressStorage.flush();
+    await upload(true, cloud);
       return true;
     } catch (error) {
       console.error("Cloud reconcile", error);
@@ -661,7 +698,7 @@ async function init() {
 
 init().catch(error => console.error("Cloud save init", error));
 
-export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters };
+export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters, mergeSaves };
 // fix42: switch-character black screen watchdog + equipment merge (never delete/overwrite non-empty)
 (function(){
   var seenUI=false,blackTicks=0,tries=0;
