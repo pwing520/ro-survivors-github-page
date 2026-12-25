@@ -41,7 +41,7 @@ document.body.append(node);
 setTimeout(() => node.remove(), 6000);
 }
 
-async function init() {
+function showPanel(text){document.getElementById('ro-leaderboard-panel')?.remove();const panel=document.createElement('div');panel.id='ro-leaderboard-panel';panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center';const box=document.createElement('div');box.style.cssText='background:#17122b;color:#fff;border:2px solid #f5c542;border-radius:14px;padding:20px;max-width:min(92vw,560px);max-height:86vh;overflow:auto;white-space:pre-wrap;font:16px/1.6 sans-serif';box.textContent=text;const close=document.createElement('button');close.textContent='關閉';close.style.cssText='display:block;margin:14px auto 0;padding:8px 28px;font-size:16px;cursor:pointer';close.onclick=()=>panel.remove();panel.onclick=e=>{if(e.target===panel)panel.remove()};box.appendChild(close);panel.appendChild(box);document.body.appendChild(panel)} async function init() {
 const { getSupabaseClient} = await import("./standalone-supabase.js");
 const client = await getSupabaseClient();
 if (!client) return;
@@ -61,9 +61,9 @@ const { data, error} = await client.from("leaderboard")
 if (error) throw error;
 const lines = (data?? []).map((row, i) =>
 `${i + 1}. ${row.title? `【${row.title}】`: ""}${row.name}（${row.job}）Lv${row.level} / Job Lv${row.job_level} · 戰力 ${row.power}`);
-alert(lines.length? `排行榜（前 ${lines.length} 名）\n${lines.join("\n")}`: "排行榜還沒有人，雲端登入後會自動上傳。");
+showPanel(lines.length? `排行榜（前 ${lines.length} 名）\n${lines.join("\n")}`: "排行榜還沒有人，雲端登入後會自動上傳。");
 } catch (error) {
-alert(`讀取排行榜失敗（leaderboard 表建好了嗎？）${error.message?? ""}`);
+showPanel(`讀取排行榜失敗（leaderboard 表建好了嗎？）${error.message?? ""}`);
 }
 };
 actions.append(button);
