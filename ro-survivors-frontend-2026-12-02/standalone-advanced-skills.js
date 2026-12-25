@@ -22,8 +22,11 @@ const ADVANCED_DAMAGE_EXCLUSIONS = new Set([
   "advanced_preserve",
 ]);
 
+// Excluded attacks may still get a small raise of their own, without the 1.5 scale.
+const ADVANCED_EXCLUDED_SCALE = { advanced_acid_bomb: 1.2 };
+
 export function advancedDamageScale(id) {
-  return ADVANCED_DAMAGE_EXCLUSIONS.has(id) ? 1 : ADVANCED_DAMAGE_SCALE * (ADVANCED_DAMAGE_TUNING[id] ?? 1);
+  return ADVANCED_DAMAGE_EXCLUSIONS.has(id) ? ADVANCED_EXCLUDED_SCALE[id] ?? 1 : ADVANCED_DAMAGE_SCALE * (ADVANCED_DAMAGE_TUNING[id] ?? 1);
 }
 
 // The original skill IDs link each adaptation to its RO counterpart.
@@ -166,12 +169,13 @@ const skills = {
   creator: {
     id: "advanced_acid_bomb", source: "CR_ACIDDEMONSTRATION", icon: "cr_aciddemonstration",
     name: ["Acid Demonstration", ORIGINAL_ADVANCED_SKILL_NAMES.CR_ACIDDEMONSTRATION],
-    description: ["Throw an explosive that deals 150% initial damage to elites and bosses. The acid pool then hits three times at 32% damage, 0.6 seconds apart.", "投出炸瓶，最初的爆炸對菁英及首領造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害，共三次。"],
+    description: ["Throw an explosive that targets bosses first, then elites. The blast deals 200% damage to bosses and 150% to elites. The acid pool then hits three times, 0.6 seconds apart, at 32% damage, or 48% against bosses.", "投出炸瓶，優先瞄準首領，其次菁英。爆炸對首領造成 200% 傷害，對菁英造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害（對首領 48%），共三次。"],
     type: "zone", tags: ["hybrid", "ground", "area", "persistent", "neutral"],
-    ground: true, range: 400, radius: 126, damage: 52, cooldown: 9, castTime: 0.45, color: 0xbbdf71, sound: "ef_poisonattack",
+    ground: true, bossFirst: true, range: 400, radius: 126, damage: 52, cooldown: 9, castTime: 0.45, color: 0xbbdf71, sound: "ef_poisonattack",
+    // The original grows with the target's VIT. Enemies here have none, so bosses take a fixed bonus instead.
     cast({ point, area, field }) {
-      area(point, target => target.elite || target.def.boss ? 1.5 : 1);
-      field(point, 3, 0.6, 0.32, {}, 0.6);
+      area(point, target => target.def.boss ? 2 : target.elite ? 1.5 : 1);
+      field(point, 3, 0.6, target => target.def.boss ? 0.48 : 0.32, {}, 0.6);
     },
   },
 };
@@ -710,7 +714,7 @@ const skillsPtBR = {
   BS_HAMMERFALL: ["Martelo de Thor", "Golpeia o chão, causa dano aos inimigos ao redor e atordoa os comuns por 1,3 s."],
   WS_WEAPONREFINE: ["Refinar Arma", "Aprimora a arma em combate. Por 8 segundos, ganhe 8 pontos percentuais de chance de crítico e 20% de dano crítico."],
   WS_OVERTHRUSTMAX: ["Força Violentíssima", "Aumenta o dano em 30% por 7 segundos."],
-  CR_ACIDDEMONSTRATION: ["Bomba Ácida", "O explosivo causa 150% de dano inicial a elites e chefes. A poça de ácido atinge 3 vezes com 32% de dano por golpe em intervalos de 0,6 s."],
+  CR_ACIDDEMONSTRATION: ["Bomba Ácida", "O explosivo mira primeiro em chefes e depois em elites. A explosão causa 200% de dano a chefes e 150% a elites. A poça de ácido atinge 3 vezes em intervalos de 0,6 s, com 32% de dano por golpe, ou 48% contra chefes."],
   AM_SPHEREMINE: ["Invocar Esfera Marinha", "Cria um explosivo vivo sob o alvo. Ele explode após 0,7 s e empurra inimigos comuns."],
   CR_CULTIVATION: ["Cultivar Planta", "Cultiva uma área de esporos. Quatro pulsos causam dano e envenenam os inimigos."],
   AM_BERSERKPITCHER: ["Arremessar Poção da Fúria Selvagem", "Uma poção de combate concede 20 de aceleração e 10% de dano por 7 segundos."],
@@ -812,15 +816,20 @@ function canHit(game, origin, enemy) {
     (!game.walk || game.walk.lineClear(origin.x, origin.y, enemy.x, enemy.y));
 }
 
-function nearestVisible(game, range) {
+// With bossFirst, any boss in range comes before any elite, and any elite before the rest.
+function nearestVisible(game, range, bossFirst = false) {
   let nearest = null;
   let distance = range ** 2;
+  let priority = 0;
   const player = game.player;
   for (const enemy of game.enemiesInRadius(player.x, player.y, range)) {
     const squared = (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2;
-    if (squared >= distance || !canHit(game, player, enemy)) continue;
+    const rank = !bossFirst ? 0 : enemy.def.boss ? 2 : enemy.elite ? 1 : 0;
+    if (squared >= range ** 2 || rank < priority || (rank === priority && squared >= distance)) continue;
+    if (!canHit(game, player, enemy)) continue;
     nearest = enemy;
     distance = squared;
+    priority = rank;
   }
   return nearest;
 }
@@ -862,7 +871,7 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         const radius = skill.radius * game.stats.areaMult * (1 + this.mod(game).area);
         if (game.hp >= game.stats.maxHp * 0.8 && !hasInjuredPartyMate(game, radius)) return null;
       }
-      const enemy = nearestVisible(game, skill.range);
+      const enemy = nearestVisible(game, skill.range, skill.bossFirst);
       if (!enemy && !(skill.self && skill.allowWithoutEnemy)) return null;
       if (skill.self) return { kind: "self", r: skill.radius ?? 0 };
       if (skill.ground) return { kind: "ground", x: enemy.x, y: enemy.y, r: skill.radius };
@@ -981,7 +990,8 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       const field = (at, count, spacing, ratio, status = {}, delay = 0) => {
         const duration = (count - 1) * spacing + delay + 0.35;
         decal(game, { kind: "circle", ...at, r: radius }, skill.color, duration);
-        if (!visualOnly) repeat(count, spacing, () => area(at, () => ratio, status, false), delay);
+        const ratioFor = typeof ratio === "function" ? ratio : () => ratio;
+        if (!visualOnly) repeat(count, spacing, () => area(at, ratioFor, status, false), delay);
       };
       const line = (at, status) => {
         const dx = at.x - origin.x, dy = at.y - origin.y;
