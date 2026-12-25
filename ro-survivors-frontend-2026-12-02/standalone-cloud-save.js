@@ -23,7 +23,7 @@ const normalizeCharacters = save => {
   return changed;
 };
 import { progressStorage } from "./save-storage.js?v=20261224fix48"; import { savePrefix } from "./save-slots.js?v=20261224fix48";
-/* fix49: 主 bundle 讀 plain account/characters；帳號槽(progressStorage)裝備合併進 plain，不切槽、不刪檔 */ setTimeout(()=>{try{const P=progressStorage,parse=s=>{try{return JSON.parse(s)}catch{return null}},accK='ro-survivors.account.v1',chrK='ro-survivors.characters.v1';let inv=new Map(),cards=new Map(),eq={},rich=null,plainAcc=parse(P.getItem(accK))||{},plainChr=parse(P.getItem(chrK))||[];const add=(m,a)=>{if(a&&typeof a==='object'&&!Array.isArray(a)){for(const [k,v] of Object.entries(a)){const n=Number(v&&typeof v==='object'?(v.count||v.qty||1):v)||0;if(n>0&&n>(Number(m.get(k))||0))m.set(k,n)}return}if(Array.isArray(a))for(const x of a){const k=x&&(x.uid||x.id)||JSON.stringify(x);if(!m.has(k)){const y=x&&typeof x==='object'?{...x}:x;if(y&&typeof y==='object')delete y.owner;m.set(k,y)}}};const scan=(get,keys)=>{for(const k of keys){if(k.endsWith(accK)){const a=parse(get(k));if(a){add(inv,a.inventory);add(cards,a.cards);if(!rich||(a.inventory||[]).length>(rich.inventory||[]).length)rich=a}}if(k.endsWith(chrK)){const cs=parse(get(k));if(Array.isArray(cs))for(const c of cs){if(c){add(inv,c.inventory);add(cards,c.cards);if(c.name&&c.equipped)eq[c.name]={...(eq[c.name]||{}),...Object.fromEntries(Object.entries(c.equipped).filter(([,v])=>v))}}}}}};scan(k=>P.getItem(k),P.keys());scan(k=>localStorage.getItem(k),Object.keys(localStorage));let changed=false;const chars=Array.isArray(plainChr)?plainChr:[];for(const c of chars){const e=eq[c.name];if(e&&JSON.stringify(c.equipped||{})!==JSON.stringify(e)){c.equipped={...Object.fromEntries(Object.entries(e).filter(([,v])=>v)),...Object.fromEntries(Object.entries(c.equipped||{}).filter(([,v])=>v))};changed=true}}const curInv=Array.isArray(plainAcc.inventory)?plainAcc.inventory:[];try{const d=document.createElement('div');d.textContent='fix56 sample='+JSON.stringify([...inv.values()][0])+' eqSample='+JSON.stringify(eq)+' inv='+inv.size+' curInv='+curInv.length+' changed='+changed+' eqKeys='+Object.keys(eq).length+' plainChr='+(Array.isArray(plainChr)?plainChr.length:typeof plainChr)+' plainEq='+(Array.isArray(plainChr)?plainChr.map(c=>Object.keys(c.equipped||{}).length).join(','):'')+' rich='+(rich?Object.keys(rich).join('|'):'null');d.style.cssText='display:none;position:fixed;left:8px;bottom:8px;z-index:99999;background:#000d;color:#7f7;padding:6px;font:12px monospace;max-width:90vw';document.body.appendChild(d)}catch(e){}if(inv.size>0||cards.size>0||Object.keys(eq).length){const acc={...(rich||{}),...plainAcc,kafra:Math.max(Number(plainAcc.kafra||0),Number(plainAcc.kafraPoints||0),Number(acc.kafra||0),Number(acc.kafraPoints||0)),dust:Math.max(Number(plainAcc.dust||0),Number(plainAcc.cardDust||0),Number(acc.dust||0),Number(acc.cardDust||0)),inventory:(()=>{const m=new Map(inv);add(m,plainAcc.inventory);return[...m.values()]})(),cards:(()=>{const m=new Map(cards);add(m,plainAcc.cards);const o={};for(const [k,v] of m){const n=Number(v&&typeof v==='object'?(v.count||v.qty||1):v)||0;if(n>0)o[k]=n}return o})() };const as=JSON.stringify(acc),cs=JSON.stringify(chars);P.setItem(accK,as);P.setItem(chrK,cs);Object.keys(localStorage).forEach(k=>{try{if(k.endsWith('ro-survivors.account.v1'))P.setItem(k,as);if(k.endsWith('ro-survivors.characters.v1'))P.setItem(k,cs)}catch(e){}});try{localStorage.setItem(accK,as)}catch{}try{localStorage.setItem(chrK,cs)}catch{}if(sessionStorage.getItem('ro-fix51-merge')!==String(inv.size)){sessionStorage.setItem('ro-fix51-merge',String(inv.size));void 0}}}catch{}},2500);const progressKeys = new Set([
+/* fix49: 主 bundle 讀 plain account/characters；帳號槽(progressStorage)裝備合併進 plain，不切槽、不刪檔 */ setTimeout(()=>{return;try{const P=progressStorage,parse=s=>{try{return JSON.parse(s)}catch{return null}},accK='ro-survivors.account.v1',chrK='ro-survivors.characters.v1';let inv=new Map(),cards=new Map(),eq={},rich=null,plainAcc=parse(P.getItem(accK))||{},plainChr=parse(P.getItem(chrK))||[];const add=(m,a)=>{if(a&&typeof a==='object'&&!Array.isArray(a)){for(const [k,v] of Object.entries(a)){const n=Number(v&&typeof v==='object'?(v.count||v.qty||1):v)||0;if(n>0&&n>(Number(m.get(k))||0))m.set(k,n)}return}if(Array.isArray(a))for(const x of a){const k=x&&(x.uid||x.id)||JSON.stringify(x);if(!m.has(k)){const y=x&&typeof x==='object'?{...x}:x;if(y&&typeof y==='object')delete y.owner;m.set(k,y)}}};const scan=(get,keys)=>{for(const k of keys){if(k.endsWith(accK)){const a=parse(get(k));if(a){add(inv,a.inventory);add(cards,a.cards);if(!rich||(a.inventory||[]).length>(rich.inventory||[]).length)rich=a}}if(k.endsWith(chrK)){const cs=parse(get(k));if(Array.isArray(cs))for(const c of cs){if(c){add(inv,c.inventory);add(cards,c.cards);if(c.name&&c.equipped)eq[c.name]={...(eq[c.name]||{}),...Object.fromEntries(Object.entries(c.equipped).filter(([,v])=>v))}}}}}};scan(k=>P.getItem(k),P.keys());scan(k=>localStorage.getItem(k),Object.keys(localStorage));let changed=false;const chars=Array.isArray(plainChr)?plainChr:[];for(const c of chars){const e=eq[c.name];if(e&&JSON.stringify(c.equipped||{})!==JSON.stringify(e)){c.equipped={...Object.fromEntries(Object.entries(e).filter(([,v])=>v)),...Object.fromEntries(Object.entries(c.equipped||{}).filter(([,v])=>v))};changed=true}}const curInv=Array.isArray(plainAcc.inventory)?plainAcc.inventory:[];try{const d=document.createElement('div');d.textContent='fix56 sample='+JSON.stringify([...inv.values()][0])+' eqSample='+JSON.stringify(eq)+' inv='+inv.size+' curInv='+curInv.length+' changed='+changed+' eqKeys='+Object.keys(eq).length+' plainChr='+(Array.isArray(plainChr)?plainChr.length:typeof plainChr)+' plainEq='+(Array.isArray(plainChr)?plainChr.map(c=>Object.keys(c.equipped||{}).length).join(','):'')+' rich='+(rich?Object.keys(rich).join('|'):'null');d.style.cssText='display:none;position:fixed;left:8px;bottom:8px;z-index:99999;background:#000d;color:#7f7;padding:6px;font:12px monospace;max-width:90vw';document.body.appendChild(d)}catch(e){}if(inv.size>0||cards.size>0||Object.keys(eq).length){const acc={...(rich||{}),...plainAcc,kafra:Math.max(Number(plainAcc.kafra||0),Number(plainAcc.kafraPoints||0),Number(acc.kafra||0),Number(acc.kafraPoints||0)),dust:Math.max(Number(plainAcc.dust||0),Number(plainAcc.cardDust||0),Number(acc.dust||0),Number(acc.cardDust||0)),inventory:(()=>{const m=new Map(inv);add(m,plainAcc.inventory);return[...m.values()]})(),cards:(()=>{const m=new Map(cards);add(m,plainAcc.cards);const o={};for(const [k,v] of m){const n=Number(v&&typeof v==='object'?(v.count||v.qty||1):v)||0;if(n>0)o[k]=n}return o})() };const as=JSON.stringify(acc),cs=JSON.stringify(chars);P.setItem(accK,as);P.setItem(chrK,cs);Object.keys(localStorage).forEach(k=>{try{if(k.endsWith('ro-survivors.account.v1'))P.setItem(k,as);if(k.endsWith('ro-survivors.characters.v1'))P.setItem(k,cs)}catch(e){}});try{localStorage.setItem(accK,as)}catch{}try{localStorage.setItem(chrK,cs)}catch{}if(sessionStorage.getItem('ro-fix51-merge')!==String(inv.size)){sessionStorage.setItem('ro-fix51-merge',String(inv.size));void 0}}}catch{}},2500);const progressKeys = new Set([
   charactersKey,
   "ro-survivors.account.v1",
   "ro-survivors.pets.v1",
@@ -157,13 +157,15 @@ const normalizeTime = value => {
 };
 
 // fix72 diagnostic badge: local hash, cloud/meta hash, last sync source.
-function syncDiag(src, cloudHash) {
+function syncDiag(src, cloudHash, cloudSave) {
   try {
-    const local = hashSave(makeSave(readProgress()));
+    const localSave = makeSave(readProgress());
+    const local = hashSave(localSave);
+    const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
-    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta };
-    const b = document.getElementById("ro-fix72-badge");
-    if (b) b.textContent = `fix72 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src}`;
+    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
+    const b = document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix74 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
@@ -409,7 +411,7 @@ async function init() {
         setStatus("雲端上傳驗證失敗，將重試");
         return false;
       }
-      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); syncDiag("upload", hashSave(saveToUpload)); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
+      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); syncDiag("upload", hashSave(saveToUpload), saveToUpload); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
       lastRawHash = saveToUpload === save ? rawHash : null;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
@@ -802,8 +804,8 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters, merge
     }
     return changed;
   }
-  try{repair();}catch(e){console.warn('fix42 repair',e);}
-  var repairTimer=setInterval(function(){try{repair();}catch(e){}if(tries>15)clearInterval(repairTimer);},2000);
+  /* fix74 repair disabled: stale localStorage overwrote IDB plain */
+  var repairTimer=setInterval(function(){return;try{repair();}catch(e){}if(tries>15)clearInterval(repairTimer);},2000);
   setInterval(function(){
     var hasCanvas=!!document.querySelector('canvas');
     var text=(document.body&&document.body.innerText)||'';
@@ -818,7 +820,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters, merge
   var tries=0;
   function parse(v){try{return JSON.parse(v);}catch(e){return null;}}
   function score(list){if(!Array.isArray(list))return -1;return list.reduce(function(s,c){return s+((c&&c.equipped)?Object.values(c.equipped).filter(Boolean).length*100:0)+((c&&Array.isArray(c.inventory))?c.inventory.length:0);},0);}
-  function sync(){
+  function sync(){return; // fix74 stale localStorage must not overwrite IDB plain
     tries++;
     var prefix='';try{prefix=savePrefix()||'';}catch(e){}
     var ck='ro-survivors.characters.v1',ak='ro-survivors.account.v1';
@@ -851,7 +853,7 @@ export { hashSave, stableStringify, isEmptySave, mergeCloudOnlyCharacters, merge
     if(Array.isArray(node.inventory))node.inventory.forEach(function(it){if(it&&typeof it==='object')out.push(it);});
     Object.values(node).forEach(function(x){collectInv(x,out,depth+1);});
   }
-  function sync(){
+  function sync(){return; // fix74 stale account overwrite disabled
     tries++;
     var items=[];
     for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;collectInv(parse(localStorage.getItem(k)),items,0);}
@@ -904,7 +906,8 @@ function collect(node,accts,items,depth){if(!node||typeof node!=='object'||depth
  if(Array.isArray(node.inventory)){node.inventory.forEach(function(it){if(it&&typeof it==='object')items.push(it);});
   if(node.kafra!==undefined||node.dust!==undefined||node.materials||node.cards||node.zeny!==undefined)accts.push(node);}
  Object.values(node).forEach(function(x){collect(x,accts,items,depth+1);});}
-function sync(){tries++;if(document.querySelector('#hud:not(.hidden),#lobby-ui:not(.hidden)'))return;var accts=[],items=[];
+function sync(){return; // fix74 stale account overwrite disabled
+tries++;if(document.querySelector('#hud:not(.hidden),#lobby-ui:not(.hidden)'))return;var accts=[],items=[];
  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf('ro-')!==0)continue;collect(p(localStorage.getItem(k)),accts,items,0);}
  accts.sort(function(a,b){return Object.keys(b).length-Object.keys(a).length;});
  var base=accts[0]?JSON.parse(JSON.stringify(accts[0])):{};

@@ -720,6 +720,21 @@ function injectGmExtras(overlay) {
     window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage")); let st = document.getElementById("gm-instant-status"); if (!st) { st = document.createElement("div"); st.id = "gm-instant-status"; st.style.cssText = "color:#7dff8a;font-weight:700;margin-top:6px"; wrap.append(st); } st.textContent = `✅ 已即時發給自己：${select.selectedOptions[0]?.textContent} ×${n}（目前 ${account.materials[select.value] || 0}，留在選單可繼續加）`;
   })));
   wrap.append(el("div", "全服發放請用下方「全服發放」區的轉蛋列。", "font-size:12px;opacity:.75;margin-top:4px"));
+  // fix72: 三分支全滿只給達令（GM 面板本身已限 GM_ADMIN_EMAIL 登入）
+  const specWrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
+  specWrap.append(el("b", "三分支全滿（只給達令）"));
+  const specStatus = el("div", "", "font-size:12px;opacity:.85;margin-top:4px");
+  specWrap.append(gmExtraRow(el("span", "目前所有角色解鎖三專精"), gmExtraButton("解鎖三分支", () => {
+    try { backupLocal(); } catch {}
+    const characters = readJSON(charactersKey, []);
+    let n = 0;
+    for (const c of characters) { if (c && typeof c === "object") { c.gmSpecUnlock = true; if (c.spec == null) c.spec = 0; const used = [c.spec, c.secondarySpec].filter(v => v != null); for (const b of [0,1,2]) if (!used.includes(b)) { if (c.secondarySpec == null) c.secondarySpec = b; else if (c.tertiarySpec == null) c.tertiarySpec = b; used.push(b); } n++; } }
+    progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters));
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage"));
+    specStatus.textContent = `✅ 已解鎖 ${n} 個角色三分支（gmSpecUnlock），重新整理後進角色面板把三分支天賦點滿（預算與路徑鎖已拆）。`;
+  })));
+  specWrap.append(specStatus);
+  wrap.append(specWrap);
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
   if (cardsSection) box.insertBefore(wrap, cardsSection); else box.append(wrap);
   const grants = sections().find((s) => s.firstElementChild.textContent.startsWith("全服發放"));
