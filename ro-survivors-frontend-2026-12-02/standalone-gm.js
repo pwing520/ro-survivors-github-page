@@ -728,10 +728,11 @@ function injectGmExtras(overlay) {
     try { backupLocal(); } catch {}
     const characters = readJSON(charactersKey, []);
     let n = 0;
-    for (const c of characters) { if (c && typeof c === "object") { c.gmSpecUnlock = true; if (c.spec == null) c.spec = 0; const used = [c.spec, c.secondarySpec].filter(v => v != null); for (const b of [0,1,2]) if (!used.includes(b)) { if (c.secondarySpec == null) c.secondarySpec = b; else if (c.tertiarySpec == null) c.tertiarySpec = b; used.push(b); } n++; } }
+    for (const c of characters) { if (c && typeof c === "object") { c.gmSpecUnlock = true; if (![0,1,2].includes(c.spec)) c.spec = 1; const used = [c.spec]; c.secondarySpec = [0,1,2].find(b => !used.includes(b)); used.push(c.secondarySpec); c.tertiarySpec = [0,1,2].find(b => !used.includes(b)); c._syncAt = Date.now(); n++; } }
     progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters));
+    try { localStorage.setItem(charactersKey, JSON.stringify(characters)); } catch {}
     window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage"));
-    specStatus.textContent = `✅ 已解鎖 ${n} 個角色三分支（gmSpecUnlock），重新整理後進角色面板把三分支天賦點滿（預算與路徑鎖已拆）。`;
+    specStatus.textContent = `✅ 已解鎖 ${n} 個角色三分支（gmSpecUnlock），spec/secondary/tertiary 已寫入並蓋同步戳，重新整理後進角色面板把三分支天賦點滿（預算與路徑鎖已拆）。`;
   })));
   specWrap.append(specStatus);
   wrap.append(specWrap);

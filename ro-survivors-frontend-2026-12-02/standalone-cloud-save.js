@@ -83,7 +83,9 @@ function mergeSaves(local, cloud) {
     const loser = winner === c ? other : c;
     const equipped = { ...(loser.equipped || {}) };
     for (const [slot, item] of Object.entries(winner.equipped || {})) if (item) equipped[slot] = item;
-    return { ...loser, ...winner, equipped };
+    const merged = { ...loser, ...winner, equipped };
+    if (c.gmSpecUnlock || other.gmSpecUnlock) { merged.gmSpecUnlock = true; if (![0,1,2].includes(merged.spec)) merged.spec = 1; const used=[merged.spec]; merged.secondarySpec=[0,1,2].find(b=>!used.includes(b)); used.push(merged.secondarySpec); merged.tertiarySpec=[0,1,2].find(b=>!used.includes(b)); }
+    return merged;
   });
   for (const c of charactersOf(cloud)) {
     const id = String(c?.id ?? c?.name ?? "");
@@ -164,8 +166,8 @@ function syncDiag(src, cloudHash, cloudSave) {
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix74 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    const b = document.getElementById("ro-fix75-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix75 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
