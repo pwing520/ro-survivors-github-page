@@ -4,9 +4,9 @@
 const restoredMessageKey = "ro-cloud-restored-message"; const visibleEl = id => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; }; const inBattle = () => visibleEl("hud") || document.body.classList.contains("in-standalone-party-battle"); const inTown = () => visibleEl("lobby-ui"); const onCharSelect = () => visibleEl("charselect");
 
 const amountOf = value => (typeof value === "number" && Number.isFinite(value) ? value : 0);
-const accountOf = save => save?.data?.["ro-survivors.account.v1"] ?? {};
+const unwrapData = d => (d && d.data && typeof d.data === 'object' && (d.data['ro-survivors.account.v1'] || d.data['ro-survivors.characters.v1']) ? d.data : d); const accountOf = save => unwrapData(save?.data)?.["ro-survivors.account.v1"] ?? {};
 const charactersOf = save => {
-  const list = save?.data?.[charactersKey];
+  const list = unwrapData(save?.data)?.[charactersKey];
   return Array.isArray(list) ? list : [];
 };
 const charactersKey = "ro-survivors.characters.v1";
