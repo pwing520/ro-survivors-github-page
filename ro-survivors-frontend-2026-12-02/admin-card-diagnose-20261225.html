@@ -6,7 +6,7 @@
 <p>貼上備份 JSON（可選）：</p><textarea id="paste" style="width:100%;height:80px"></textarea>
 <pre id="out" style="white-space:pre-wrap"></pre>
 <script type="module">
-import { getSupabaseClient } from './supabase-client.js';
+import { getSupabaseClient } from './standalone-supabase.js';
 const SSKK='e91ec509-971e-46de-8efb-804f585901f0';
 const out=document.getElementById('out');const log=(...a)=>{out.textContent+=a.map(x=>typeof x==='string'?x:JSON.stringify(x,null,1)).join(' ')+'\n'};
 let sb,me,current={},sources=[];
