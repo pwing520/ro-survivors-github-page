@@ -98,6 +98,11 @@ function mergeSaves(local, cloud) {
   for (const f of ["claimedGrants", "claimedTrades", "claimedDaily"])
     account[f] = [...new Set([...(la[f] ?? []), ...(ca[f] ?? [])])];
   data["ro-survivors.account.v1"] = account;
+  // fix80: 外觀 owned 與染色 dyes 聯集，舊雲端不洗掉全解鎖
+  const cosL = local.data["ro-survivors.cosmetics.v1"] || {}, cosC = cloud.data["ro-survivors.cosmetics.v1"] || {};
+  data["ro-survivors.cosmetics.v1"] = { ...cosC, ...cosL, owned: [...new Set([...(cosL.owned ?? []), ...(cosC.owned ?? [])])], worn: { ...(cosC.worn || {}), ...(cosL.worn || {}) } };
+  const achL = local.data["ro-survivors.achievements.v1"] || {}, achC = cloud.data["ro-survivors.achievements.v1"] || {};
+  data["ro-survivors.achievements.v1"] = { ...achC, ...achL, dyes: [...new Set([...(achL.dyes ?? []), ...(achC.dyes ?? [])])] };
   for (const [k, v] of Object.entries(cloud.data)) if (!(k in data)) data[k] = v;
   return { ...local, data };
 }
@@ -166,8 +171,8 @@ function syncDiag(src, cloudHash, cloudSave) {
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix79-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix79 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    const b = document.getElementById("ro-fix80-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix80 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {

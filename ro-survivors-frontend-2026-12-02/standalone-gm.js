@@ -693,6 +693,12 @@ function gmEnhance(box){
 // fix79: GM 直接強化 +10 與詞綴重刷（只給達令，面板已限 GM_ADMIN_EMAIL）
 const gmFix79Affixes = (quality, tier) => { const q = Math.min(5, Math.max(0, Math.floor(Number(quality)) || 0)); const t = Math.min(4, Math.max(1, Math.floor(Number(tier)) || 1)); const out = []; if (q >= 1) out.push({ stat: "str", value: 8 * t }); if (q >= 3) out.push({ stat: "agi", value: 8 * t }); if (q >= 2) out.push({ stat: "crit", value: 4 * t }); if (q >= 3) out.push({ stat: "flee", value: 5 * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: (7 * t) / 100 }); return out; };
 const gmFix79Apply = (account, characters, mode) => { const inv = [...(Array.isArray(account?.inventory) ? account.inventory : []), ...(Array.isArray(characters) ? characters.flatMap(c => Array.isArray(c?.inventory) ? c.inventory : []) : [])]; const byUid = new Map(inv.filter(x => x && typeof x === "object" && x.uid).map(x => [String(x.uid), x])); const seen = new Set(); const done = []; for (const c of (Array.isArray(characters) ? characters : [])) { if (!c || typeof c !== "object" || !c.equipped) continue; let touched = false; for (const [slot, v] of Object.entries(c.equipped)) { if (!v) continue; const targets = []; if (typeof v === "object") { targets.push(v); if (v.uid && byUid.has(String(v.uid)) && byUid.get(String(v.uid)) !== v) targets.push(byUid.get(String(v.uid))); } else if (byUid.has(String(v))) targets.push(byUid.get(String(v))); for (const item of targets) { if (seen.has(item)) continue; seen.add(item); if (mode === "refine" || mode === "both") item.refine = 10; if (mode === "affix" || mode === "both") item.affixes = gmFix79Affixes(item.quality ?? 5, item.tier ?? 4); } if (targets.length) { touched = true; done.push(`${c.name || "?"} ${slot} ${targets[0].itemId ?? targets[0].id ?? ""} +${targets[0].refine ?? 0}`); } } if (touched) c._syncAt = Date.now(); } return done; };
+
+// fix80: GM 外觀全解鎖（只給達令，面板已限 GM_ADMIN_EMAIL）
+// 目錄以遊戲本體 en 為準（soul_linker 暴露 __roCosmeticCatalogIds，含擊殺成就22/燈籠扭蛋49/聖誕28/掉落/收藏武器盾牌）；
+// 染色存 achievements.v1.dyes（Bronze Sentry/Blood Savage/Black Guard/Shadow）。
+const gmFix80Dyes = ["Bronze Sentry", "Blood Savage", "Black Guard", "Shadow"];
+const gmFix80Apply = (cosmetics, achievements, catalogIds) => { const ids = [...new Set((Array.isArray(catalogIds) ? catalogIds : []).map(Number).filter(n => Number.isInteger(n) && n > 0))]; const cos = cosmetics && typeof cosmetics === "object" ? cosmetics : {}; const before = new Set((Array.isArray(cos.owned) ? cos.owned : []).filter(n => Number.isInteger(n))); cos.owned = [...new Set([...before, ...ids])]; if (!cos.worn || typeof cos.worn !== "object") cos.worn = {}; const ach = achievements && typeof achievements === "object" ? achievements : {}; const dyesBefore = new Set(Array.isArray(ach.dyes) ? ach.dyes : []); ach.dyes = [...new Set([...dyesBefore, ...gmFix80Dyes])]; return { cosmetics: cos, achievements: ach, catalog: ids.length, ownedBefore: before.size, ownedAfter: cos.owned.length, dyesBefore: dyesBefore.size, dyesAfter: ach.dyes.length }; };
 function injectGmExtras(overlay) {
   if (!overlay || overlay.dataset.gmExtras) return;
   const box = overlay.firstElementChild;
@@ -749,6 +755,23 @@ function injectGmExtras(overlay) {
   fix79Wrap.append(gmExtraRow(el("span", "目前角色已裝備"), gmExtraButton("已裝備精煉設+10", () => fix79Run("refine")), gmExtraButton("詞綴重刷STR/AGI", () => fix79Run("affix")), gmExtraButton("一鍵+10+詞綴最高", () => fix79Run("both"))));
   fix79Wrap.append(fix79Status);
   wrap.append(fix79Wrap);
+  // fix80: 外觀全解鎖（只給達令）
+  const fix80Wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
+  fix80Wrap.append(el("b", "外觀全解鎖（只給達令）"));
+  const fix80Status = el("div", "", "font-size:12px;opacity:.85;margin-top:4px;white-space:pre-wrap");
+  fix80Wrap.append(gmExtraRow(el("span", "全部造型+特殊染色"), gmExtraButton("外觀全解鎖", () => {
+    const catalogIds = typeof window.__roCosmeticCatalogIds === "function" ? window.__roCosmeticCatalogIds() : [];
+    if (!catalogIds.length) { fix80Status.textContent = "找不到外觀目錄（遊戲本體未載入完），未修改。請進城鎮後再開 GM 面板按一次。"; return; }
+    try { backupLocal(); } catch {}
+    const result = gmFix80Apply(readJSON("ro-survivors.cosmetics.v1", {}), readJSON("ro-survivors.achievements.v1", {}), catalogIds);
+    progressStorage.setItem(slotProgressKey("ro-survivors.cosmetics.v1"), JSON.stringify(result.cosmetics));
+    progressStorage.setItem(slotProgressKey("ro-survivors.achievements.v1"), JSON.stringify(result.achievements));
+    try { localStorage.setItem("ro-survivors.cosmetics.v1", JSON.stringify(result.cosmetics)); localStorage.setItem("ro-survivors.achievements.v1", JSON.stringify(result.achievements)); } catch {}
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage"));
+    fix80Status.textContent = `✅ fix80 外觀全解鎖：目錄 ${result.catalog} 件，owned ${result.ownedBefore}→${result.ownedAfter}，特殊染色 ${result.dyesBefore}→${result.dyesAfter}（Bronze Sentry/Blood Savage/Black Guard/Shadow）。\n城鎮等上傳後重新整理，看外觀頁數字全滿；不要再按舊的待套用（會覆蓋）。`;
+  })));
+  fix80Wrap.append(fix80Status);
+  wrap.append(fix80Wrap);
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
   if (cardsSection) box.insertBefore(wrap, cardsSection); else box.append(wrap);
   const grants = sections().find((s) => s.firstElementChild.textContent.startsWith("全服發放"));
