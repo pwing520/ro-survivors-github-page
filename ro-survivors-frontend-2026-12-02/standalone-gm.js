@@ -300,7 +300,7 @@ function openPanel(gearIds) {
   gearCustom.placeholder = "自訂編號（名稱待查）";
   const gearQty = numInput(1, 60); /* 圖示選道具把數量寫進本區第一個數字欄，必須是數量欄而非品質欄 gm15 */  const gearQuality = numInput(4, 60);
   const gearTier = numInput(2, 60);
-  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.min(4, Math.max(1, tier)); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: (1 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: ((3 + Math.floor(Math.random() * 5)) * t) / 100 }); return out; };
+  const rollGmAffixes = (quality, tier, mode) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.min(4, Math.max(1, tier)); if (mode === "strAgiMax") return gmFix79Affixes(q, t); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: (1 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: ((3 + Math.floor(Math.random() * 5)) * t) / 100 }); return out; };
   const giveGear = id => {
     if (!id) return;
     const q = Math.max(0, Math.min(5, Math.floor(Number(gearQuality.value)) || 0)); const t = Math.max(1, Math.min(4, Math.floor(Number(gearTier.value)) || 1)); const n = Math.max(1, Math.min(50, amount(gearQty) || 1)); for (let i = 0; i < n; i++) account.inventory.push({
@@ -308,13 +308,14 @@ function openPanel(gearIds) {
       itemId: id,
       quality: q,
       tier: t,
-      affixes: rollGmAffixes(q, t),
+      affixes: rollGmAffixes(q, t, gearAffixMode.value),
       cards: [],
       isNew: true,
     });
     stage(`${gearName(id)} ×${n}（quality ${q} / tier ${t}，副詞條 ${(q >= 1) + (q >= 2) + (q >= 3) + (q >= 4)} 條）`);
   };
-  row(gear, gearSelect, el("span", "×"), gearQty, el("span", "quality"), gearQuality, el("span", "tier"), gearTier,
+  const gearAffixMode = el("select"); for (const [v, label] of [["random", "詞綴隨機"], ["strAgiMax", "詞綴 STR+AGI 最高"]]) { const o = el("option", label); o.value = v; gearAffixMode.append(o); }
+  row(gear, gearSelect, el("span", "×"), gearQty, el("span", "quality"), gearQuality, el("span", "tier"), gearTier, gearAffixMode,
     actionButton("發放", () => giveGear(Number(gearSelect.value))));
   row(gear, el("span", "自訂裝備 id"), gearCustom,
     actionButton("發放自訂", () => giveGear(amount(gearCustom))));
@@ -688,6 +689,10 @@ function gmEnhance(box){
  secs.forEach(s=>s.style.display=s.dataset.gmCat===curCat?"":"none");
  render();
 }
+
+// fix79: GM 直接強化 +10 與詞綴重刷（只給達令，面板已限 GM_ADMIN_EMAIL）
+const gmFix79Affixes = (quality, tier) => { const q = Math.min(5, Math.max(0, Math.floor(Number(quality)) || 0)); const t = Math.min(4, Math.max(1, Math.floor(Number(tier)) || 1)); const out = []; if (q >= 1) out.push({ stat: "str", value: 8 * t }); if (q >= 3) out.push({ stat: "agi", value: 8 * t }); if (q >= 2) out.push({ stat: "crit", value: 4 * t }); if (q >= 3) out.push({ stat: "flee", value: 5 * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: (7 * t) / 100 }); return out; };
+const gmFix79Apply = (account, characters, mode) => { const inv = [...(Array.isArray(account?.inventory) ? account.inventory : []), ...(Array.isArray(characters) ? characters.flatMap(c => Array.isArray(c?.inventory) ? c.inventory : []) : [])]; const byUid = new Map(inv.filter(x => x && typeof x === "object" && x.uid).map(x => [String(x.uid), x])); const seen = new Set(); const done = []; for (const c of (Array.isArray(characters) ? characters : [])) { if (!c || typeof c !== "object" || !c.equipped) continue; let touched = false; for (const [slot, v] of Object.entries(c.equipped)) { if (!v) continue; const targets = []; if (typeof v === "object") { targets.push(v); if (v.uid && byUid.has(String(v.uid)) && byUid.get(String(v.uid)) !== v) targets.push(byUid.get(String(v.uid))); } else if (byUid.has(String(v))) targets.push(byUid.get(String(v))); for (const item of targets) { if (seen.has(item)) continue; seen.add(item); if (mode === "refine" || mode === "both") item.refine = 10; if (mode === "affix" || mode === "both") item.affixes = gmFix79Affixes(item.quality ?? 5, item.tier ?? 4); } if (targets.length) { touched = true; done.push(`${c.name || "?"} ${slot} ${targets[0].itemId ?? targets[0].id ?? ""} +${targets[0].refine ?? 0}`); } } if (touched) c._syncAt = Date.now(); } return done; };
 function injectGmExtras(overlay) {
   if (!overlay || overlay.dataset.gmExtras) return;
   const box = overlay.firstElementChild;
@@ -736,6 +741,14 @@ function injectGmExtras(overlay) {
   })));
   specWrap.append(specStatus);
   wrap.append(specWrap);
+  // fix79: 已裝備直接 +10 / 詞綴重刷 STR+AGI 最高（只給達令）
+  const fix79Wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
+  fix79Wrap.append(el("b", "裝備強化（只給達令）"));
+  const fix79Status = el("div", "", "font-size:12px;opacity:.85;margin-top:4px;white-space:pre-wrap");
+  const fix79Run = mode => { try { backupLocal(); } catch {} const account = readJSON(accountKey, {}); const characters = readJSON(charactersKey, []); const done = gmFix79Apply(account, characters, mode); if (!done.length) { fix79Status.textContent = "找不到已裝備裝備（equipped 無物件/uid 對不到倉庫），未修改。"; return; } progressStorage.setItem(slotProgressKey(accountKey), JSON.stringify(account)); progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters)); try { localStorage.setItem(accountKey, JSON.stringify(account)); localStorage.setItem(charactersKey, JSON.stringify(characters)); } catch {} window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage")); fix79Status.textContent = `✅ fix79 已套用 ${done.length} 槽（${mode === "refine" ? "精煉+10" : mode === "affix" ? "詞綴STR+AGI最高" : "+10+詞綴最高"}）：\n` + done.join("\n") + "\n請重新整理看 GS，不要再按舊的待套用（會覆蓋）。"; };
+  fix79Wrap.append(gmExtraRow(el("span", "目前角色已裝備"), gmExtraButton("已裝備精煉設+10", () => fix79Run("refine")), gmExtraButton("詞綴重刷STR/AGI", () => fix79Run("affix")), gmExtraButton("一鍵+10+詞綴最高", () => fix79Run("both"))));
+  fix79Wrap.append(fix79Status);
+  wrap.append(fix79Wrap);
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
   if (cardsSection) box.insertBefore(wrap, cardsSection); else box.append(wrap);
   const grants = sections().find((s) => s.firstElementChild.textContent.startsWith("全服發放"));
