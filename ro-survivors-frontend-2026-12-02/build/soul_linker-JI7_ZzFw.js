@@ -6215,6 +6215,8 @@ for (const id of STANDALONE_GEAR_IDS) {
   en[id] = { id, slot: weapon.slot, wtype: weapon.wtype, collection: true };
   if (drop.length) en[id].drop = drop;
 }
+// fix80: GM 外觀全解鎖讀全目錄（en 為遊戲本體造型目錄，含擊殺/扭蛋/聖誕/掉落/收藏）
+try{window.__roCosmeticCatalogIds=()=>Object.keys(en).map(Number).filter(Number.isInteger)}catch{}
 
 // The laboratory boss reuses the storm finisher's visuals, with its own hit timing.
 export { R7 as playVermilionBurst };
