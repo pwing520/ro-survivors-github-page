@@ -547,6 +547,7 @@ function chosenSpecializations(character) {
   for (const extra of [character.secondarySpec, character.tertiarySpec]) {
     if (chosen.length < limit && validSpecialization(extra) && !chosen.includes(extra)) chosen.push(extra);
   }
+  if (character.gmSpecUnlock) for (const b of [0, 1, 2]) if (chosen.length < 3 && !chosen.includes(b)) chosen.push(b); // fix75: unlock flag alone opens all branches even if secondary/tertiary were lost in sync
   return chosen;
 }
 function canChooseSpecialization(character, branch) {
