@@ -1,6 +1,6 @@
 import {accountMode, applyAPISelection, accountQuery, officialSite} from "./official-account.js";
 import {createWhispers} from "./standalone-whisper-panel.js";
-import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, sameProgress, uploadReceipt} from "./cloud-save-sync.js";
+import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, sameProgress, uploadReceipt} from "./cloud-save-sync.js?v=20261225fix70";
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
@@ -1806,6 +1806,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       }) : null;
       const common = recovered ?? base;
       const decision = reconcileProgress({owner, base: common, local: digest, cloud,
+        localCharacters: local?.data?.["ro-survivors.characters.v1"]?.length ?? 0,
         legacy: Boolean(legacyBase && common === legacyBase),
         // An explicit deletion of the last character on an already synced device
         // is progress too. A fresh browser can have only default-valued save keys.

@@ -23,7 +23,7 @@ export function createCheckpointBudget() {
     updated = now;
   }
   return {
-    delay(now) { const h = document.getElementById("hud"); if ((h && !h.hidden && h.getClientRects().length > 0) || document.body.classList.contains("in-standalone-party-battle")) return 300000;
+    delay(now) { const h = typeof document !== "undefined" && document.getElementById("hud"); if ((h && !h.hidden && h.getClientRects().length > 0) || globalThis.document?.body?.classList.contains("in-standalone-party-battle")) return 300000;
       refill(now);
       return Math.max(0, interval - credit);
     },
@@ -54,7 +54,7 @@ export async function recoverUpload({owner, base, receipt, cloud, copies}) {
   return replayed ? null : {owner, revision, digest};
 }
 
-export function reconcileProgress({owner, base, local, cloud, hasLocal, legacy = false}) {
+export function reconcileProgress({owner, base, local, cloud, hasLocal, legacy = false, localCharacters = 0}) {
   if (!cloud) {
     if (!hasLocal) return "idle";
     // An existing account whose last cloud save disappeared is not a first upload.
@@ -65,5 +65,12 @@ export function reconcileProgress({owner, base, local, cloud, hasLocal, legacy =
   // The old shared slot could also have been edited by a guest.
   if (hasLocal && !legacy && base?.owner === owner &&
       base.revision === cloud.revision && base.digest === cloud.digest) return "upload";
+  // fix70 (fork): standalone cloud save (saves table) is authoritative and
+  // merges; this official mirror (ro_cloud_saves) must never restore an
+  // older build over a local save that has characters. Town re-spec writes
+  // change local without updating this base, so base mismatch used to
+  // restore the old build after standalone had already uploaded the new
+  // one. Mirror local up instead; fresh devices (no characters) restore.
+  if (localCharacters > 0) return "upload";
   return "restore";
 }

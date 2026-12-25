@@ -367,15 +367,26 @@ async function init() {
       // 多裝置：雲端自上次同步後被另一裝置更新，且有本機沒有的角色時，
       // 上傳前合併保留，避免舊裝置整包覆蓋讓新角色消失（驗證已先以本機存檔通過）。
       if (!importPending && cloud && normalizeTime(readMeta().cloudUpdatedAt) !== normalizeTime(cloud.updated_at)) {
-        const merged = mergeCloudOnlyCharacters(save, cloud);
-        if (merged) { saveToUpload = merged.save; preservedCharacters = merged.added; }
+        // fix70: full merge (local same-character build wins, cloud fills
+        // empty slots / cloud-only characters / cards union), not just
+        // cloud-only characters.
+        const before = charactersOf(save).length;
+        saveToUpload = mergeSaves(save, cloud);
+        preservedCharacters = Math.max(0, charactersOf(saveToUpload).length - before);
       }
     }
     const updatedAt = new Date().toISOString();
       const { error } = await client.from("saves")
         .upsert({ user_id: user.id, data: saveToUpload, updated_at: updatedAt });
       if (error) throw error;
-      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
+      // fix70: read back and verify content, not just the timestamp. A
+      // same-time old-content row must not be reported as uploaded.
+      const readback = await fetchCloud().catch(() => null);
+      if (!readback || hashSave(readback.data) !== hashSave(saveToUpload)) {
+        setStatus("雲端上傳驗證失敗，將重試");
+        return false;
+      }
+      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
       lastRawHash = saveToUpload === save ? rawHash : null;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
@@ -483,10 +494,13 @@ async function init() {
         && normalizeTime(meta.cloudUpdatedAt) !== cloudUpdatedAt;
       if (localChanged && !cloudChanged) { await upload(true, cloud); return true; }
       if (cloudChanged && !localChanged) {
+        // fix70: meta can be stale (official mirror / GM writes), so a
+        // wholesale cloud restore here could revert a town re-spec.
+        // Merge with local same-character winning, then upload.
         if (!isEmptySave(localSave)) backupLocal();
-        applySave(cloud.data);
-        writeMeta({ hash: cloudHash, cloudUpdatedAt });
-        await progressStorage.flush(); location.reload();
+        applySave(mergeSaves(localSave, cloud));
+        await progressStorage.flush();
+        await upload(true, cloud);
         return true;
       }
       // 兩邊相對上次同步都沒變、卻彼此不同：上傳時合併保留另一裝置角色的結果
