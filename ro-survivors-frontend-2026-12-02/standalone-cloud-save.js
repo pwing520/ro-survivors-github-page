@@ -60,6 +60,16 @@ function mergeCloudOnlyCharacters(local, cloud) {
 
 // fix69: 兩邊都變更時合併，不讓舊雲端整包覆蓋較新本機（城鎮配點/天賦/裝備/插卡）。
 // 同角色以本機為準（剛改的配點），但雲端非空裝備槽補本機空槽；帳號卡片/背包聯集取最大，貨幣取最大。
+// fix72: same-character winner by build stamp (_syncAt from panel writes),
+// then richness counting inserted cards/talents/gear. Blind local-wins let
+// a plain copy already overwritten by the old account doc beat the newer
+// cloud build; blind cloud-wins would revert a fresh town re-spec.
+const charRich = c => { if (!c || typeof c !== "object") return -1; let n = (c.level || 0) * 100000 + (c.jobLevel || 0) * 1000;
+  for (const v of Object.values(c.equipped || {})) { if (!v) continue; n += 10;
+    if (typeof v === "object") n += (Array.isArray(v.cards) ? v.cards.filter(Boolean).length : 0) * 25 + (v.refine || 0) * 3 + (v.ilvl || 0) + (Array.isArray(v.affixes) ? v.affixes.length * 2 : 0); }
+  for (const v of Object.values(c.talents || {})) n += (Number(v) || 0) * 5;
+  for (const v of Object.values(c.stats || c.attributes || {})) n += Number(v) || 0;
+  if (c.spec != null) n += 10; if (c.secondarySpec != null) n += 10; return n; };
 function mergeSaves(local, cloud) {
   if (!cloud?.data) return local;
   const cloudChars = new Map(charactersOf(cloud).map(c => [String(c?.id ?? c?.name ?? ""), c]));
@@ -68,9 +78,12 @@ function mergeSaves(local, cloud) {
     const id = String(c?.id ?? c?.name ?? ""); seen.add(id);
     const other = cloudChars.get(id);
     if (!other) return c;
-    const equipped = { ...(other.equipped || {}) };
-    for (const [slot, item] of Object.entries(c.equipped || {})) if (item) equipped[slot] = item;
-    return { ...other, ...c, equipped };
+    const ls = c._syncAt || 0, cs = other._syncAt || 0;
+    const winner = ls > cs ? c : cs > ls ? other : (charRich(c) >= charRich(other) ? c : other);
+    const loser = winner === c ? other : c;
+    const equipped = { ...(loser.equipped || {}) };
+    for (const [slot, item] of Object.entries(winner.equipped || {})) if (item) equipped[slot] = item;
+    return { ...loser, ...winner, equipped };
   });
   for (const c of charactersOf(cloud)) {
     const id = String(c?.id ?? c?.name ?? "");
@@ -143,6 +156,16 @@ const normalizeTime = value => {
   return Number.isFinite(time) ? new Date(time).toISOString() : value;
 };
 
+// fix72 diagnostic badge: local hash, cloud/meta hash, last sync source.
+function syncDiag(src, cloudHash) {
+  try {
+    const local = hashSave(makeSave(readProgress()));
+    const meta = readMeta();
+    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta };
+    const b = document.getElementById("ro-fix72-badge");
+    if (b) b.textContent = `fix72 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src}`;
+  } catch {}
+}
 function readMeta() {
   try { return JSON.parse(localStorage.getItem(metaKey)) ?? {}; } catch { return {}; }
 }
@@ -386,7 +409,7 @@ async function init() {
         setStatus("雲端上傳驗證失敗，將重試");
         return false;
       }
-      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
+      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); syncDiag("upload", hashSave(saveToUpload)); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
       lastRawHash = saveToUpload === save ? rawHash : null;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
@@ -498,7 +521,7 @@ async function init() {
         // wholesale cloud restore here could revert a town re-spec.
         // Merge with local same-character winning, then upload.
         if (!isEmptySave(localSave)) backupLocal();
-        applySave(mergeSaves(localSave, cloud));
+        applySave(mergeSaves(localSave, cloud)); syncDiag("reconcile-merge", cloudHash);
         await progressStorage.flush();
         await upload(true, cloud);
         return true;
@@ -516,7 +539,7 @@ async function init() {
     // 本機配點/天賦保留，雲端獨有角色/卡片/背包補回，合併後上傳。
     // 不再跳確認、不再讓舊雲端整包覆蓋較新本機。
     if (!isEmptySave(localSave)) backupLocal();
-    applySave(mergeSaves(localSave, cloud));
+    applySave(mergeSaves(localSave, cloud)); syncDiag("reconcile-both", cloudHash);
     await progressStorage.flush();
     await upload(true, cloud);
       return true;
