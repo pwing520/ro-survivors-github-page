@@ -40,8 +40,8 @@ const isQty = value => Number.isSafeInteger(value) && value > 0 && value <= 1e9;
           uid: `grant-${Date.now()}-${Math.floor(Math.random() * 1e9)}-${i}`,
           itemId,
           quality: Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)),
-          tier: Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1)),
-          affixes: rollGrantAffixes(Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)), Math.max(1, Math.min(3, Math.floor(Number(entry.tier)) || 1))), cards: [], isNew: true,
+          tier: Math.max(1, Math.min(4, Math.floor(Number(entry.tier)) || 1)),
+          affixes: rollGrantAffixes(Math.max(0, Math.min(5, Math.floor(Number(entry.quality)) || 0)), Math.max(1, Math.min(4, Math.floor(Number(entry.tier)) || 1))), cards: [], isNew: true,
         });
       }
       summary.push(`裝備 ${itemId} ×${qty}`);

@@ -300,10 +300,10 @@ function openPanel(gearIds) {
   gearCustom.placeholder = "自訂編號（名稱待查）";
   const gearQty = numInput(1, 60); /* 圖示選道具把數量寫進本區第一個數字欄，必須是數量欄而非品質欄 gm15 */  const gearQuality = numInput(4, 60);
   const gearTier = numInput(2, 60);
-  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.max(1, tier); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: (1 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: ((3 + Math.floor(Math.random() * 5)) * t) / 100 }); return out; };
+  const rollGmAffixes = (quality, tier) => { const q = Math.min(5, Math.max(0, quality)); const t = Math.min(4, Math.max(1, tier)); const pool = ["str", "agi", "vit", "int", "dex", "luk"].sort(() => Math.random() - 0.5); const out = []; const primary = () => ({ stat: pool.pop(), value: (4 + Math.floor(Math.random() * 5)) * t }); if (q >= 1) out.push(primary()); if (q >= 3) out.push(primary()); if (q >= 2) out.push({ stat: "crit", value: (1 + Math.floor(Math.random() * 4)) * t }); if (q >= 3) out.push({ stat: "flee", value: (2 + Math.floor(Math.random() * 4)) * t }); if (q >= 4) out.push({ stat: "skill", skill: "basic", value: ((3 + Math.floor(Math.random() * 5)) * t) / 100 }); return out; };
   const giveGear = id => {
     if (!id) return;
-    const q = Math.max(0, Math.min(5, Math.floor(Number(gearQuality.value)) || 0)); const t = Math.max(1, Math.min(3, Math.floor(Number(gearTier.value)) || 1)); const n = Math.max(1, Math.min(50, amount(gearQty) || 1)); for (let i = 0; i < n; i++) account.inventory.push({
+    const q = Math.max(0, Math.min(5, Math.floor(Number(gearQuality.value)) || 0)); const t = Math.max(1, Math.min(4, Math.floor(Number(gearTier.value)) || 1)); const n = Math.max(1, Math.min(50, amount(gearQty) || 1)); for (let i = 0; i < n; i++) account.inventory.push({
       uid: `gm-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
       itemId: id,
       quality: q,
@@ -450,8 +450,8 @@ function openPanel(gearIds) {
     if (amount(grantCardQty)) payload.cards = { [grantCardSelect.value]: amount(grantCardQty) };
     if (amount(grantGearQty) && grantGearSelect.value) payload.gear = [{
       itemId: Number(grantGearSelect.value), qty: amount(grantGearQty),
-      quality: Math.max(0, Math.floor(Number(grantGearQuality.value)) || 0),
-      tier: Math.max(1, Math.floor(Number(grantGearTier.value)) || 1),
+      quality: Math.max(0, Math.min(5, Math.floor(Number(grantGearQuality.value)) || 0)),
+      tier: Math.max(1, Math.min(4, Math.floor(Number(grantGearTier.value)) || 1)),
     }];
     if (grantTitleText.value.trim()) payload.title = grantTitleText.value.trim().slice(0, 24);
     if (!Object.keys(payload).length) { alert("先填至少一項數量"); return; }
