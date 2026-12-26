@@ -601,9 +601,9 @@ export function createWikiLibrary(data) {
     return {...node,key:job.key+":"+node.id,label,conditions,first,last};
   });
   add("talents",t("天賦圖鑑","Talent library", "Guia de talentos"),t("分支、前置與滿級效果","Paths, requirements and max ranks", "Caminhos, requisitos e níveis máximos"),"npc_minister","payon",()=>
-    p(t("選擇職業查看各分支。先點滿列出的前置天賦，同分支較早層的點數達標後即可向下學習。同一技能的分歧路線只能擇一。武器或盾牌限定的效果，需裝備對應部位才會生效。",
-      "Choose a job to see each branch. Max the prerequisites and invest enough points in earlier rows. Paths for the same skill are mutually exclusive. Weapon and shield effects require the matching equipment.",
-        "Escolha uma classe para ver as ramificações. Maximize os pré-requisitos e invista os pontos necessários nas linhas anteriores. Caminhos da mesma habilidade são mutuamente exclusivos. Efeitos de arma e escudo exigem o equipamento correspondente.")) +
+    p(t("選擇職業查看各分支。同一技能的左右路線只能擇一，但可自由挑左邊或右邊，不需先點滿前置、各層也不鎖；點數預算與已選分支仍有限制。武器或盾牌限定的效果，需裝備對應部位才會生效。",
+      "Choose a job to see each branch. Left/right paths of one skill are mutually exclusive, but either side can be picked freely with no prerequisites and no row lock; point budget and chosen branches still apply. Weapon and shield effects require the matching equipment.",
+        "Escolha uma classe para ver as ramificações. Os caminhos esquerdo/direito de uma habilidade são mutuamente exclusivos, mas qualquer lado pode ser escolhido livremente, sem pré-requisitos e sem trava de linha; o orçamento de pontos e as ramificações escolhidas ainda se aplicam. Efeitos de arma e escudo exigem o equipamento correspondente.")) +
     links("progress","skills","jobs"));
   jobPanes("talents",job=>{
     const nodes = talentRows(job);
