@@ -176,7 +176,7 @@ export function freshBuild(job) {
 }
 
 // fix82: prerequisites and row thresholds are free (no straight-line lock);
-// left/right paths of one skill stay mutually exclusive (pick either side).
+// fix83: left/right paths of one skill are both freely pickable (no mutual exclusion, no prereq/row lock).
 export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySpec}={}){
   const def=WAR_JOBS[job];
   if(!def||!talents||typeof talents!=="object"||Array.isArray(talents)||
@@ -184,7 +184,7 @@ export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySp
   if(advancedJob!=null&&(!["m","f"].includes(gender)||def.advancements?.[gender]!==advancedJob))return false;
   if(secondarySpec!=null&&(!advancedJob||spec===null||secondarySpec===spec||![0,1,2].includes(secondarySpec)))return false;
   const limit=advancedJob?def.advancedPoints:def.points;
-  const totals={},paths=new Map(),entries=Object.entries(talents);
+  const totals={},entries=Object.entries(talents);
   for(const [id,rank] of entries){
     if(!Object.hasOwn(WAR_TALENTS,id))return false;
     const t=WAR_TALENTS[id];
@@ -193,11 +193,15 @@ export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySp
        !Number.isInteger(rank)||rank<1||rank>t.max)return false;
     totals[t.job]=(totals[t.job]??0)+rank;
     if(totals[t.job]>(t.job===job?limit:WAR_JOBS[t.job].points))return false;
-    if(t.path){
-      const group=t.job+"."+t.branch+"."+t.path.slice(0,t.path.lastIndexOf("."));
-      if(paths.has(group)&&paths.get(group)!==t.path)return false;
-      paths.set(group,t.path);
+  }
+  for(const [id] of entries){
+    const t=WAR_TALENTS[id];
+    let before=0;
+    for(const [key,n] of entries){
+      const a=WAR_TALENTS[key];
+      if(a.job===t.job&&a.branch===t.branch&&a.row<t.row)before+=n;
     }
+    if(before<t.points)return false;
   }
   return true;
 }
