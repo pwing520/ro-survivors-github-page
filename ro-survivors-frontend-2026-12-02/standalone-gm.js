@@ -699,6 +699,12 @@ const gmFix79Apply = (account, characters, mode) => { const inv = [...(Array.isA
 // 染色存 achievements.v1.dyes（Bronze Sentry/Blood Savage/Black Guard/Shadow）。
 const gmFix80Dyes = ["Bronze Sentry", "Blood Savage", "Black Guard", "Shadow"];
 const gmFix80Apply = (cosmetics, achievements, catalogIds) => { const ids = [...new Set((Array.isArray(catalogIds) ? catalogIds : []).map(Number).filter(n => Number.isInteger(n) && n > 0))]; const cos = cosmetics && typeof cosmetics === "object" ? cosmetics : {}; const before = new Set((Array.isArray(cos.owned) ? cos.owned : []).filter(n => Number.isInteger(n))); cos.owned = [...new Set([...before, ...ids])]; if (!cos.worn || typeof cos.worn !== "object") cos.worn = {}; const ach = achievements && typeof achievements === "object" ? achievements : {}; const dyesBefore = new Set(Array.isArray(ach.dyes) ? ach.dyes : []); ach.dyes = [...new Set([...dyesBefore, ...gmFix80Dyes])]; return { cosmetics: cos, achievements: ach, catalog: ids.length, ownedBefore: before.size, ownedAfter: cos.owned.length, dyesBefore: dyesBefore.size, dyesAfter: ach.dyes.length }; };
+
+// fix81: GM 轉職（只給達令，面板已限 GM_ADMIN_EMAIL）跳過轉職任務/關卡
+// 舞孃 = job "bard" + look.gender "f"（與吟遊詩人共用技能天賦樹），進階 gypsy 冷豔舞姬
+const gmFix81Jobs = [["swordsman","劍士"],["mage","魔法師"],["archer","弓箭手"],["acolyte","服事"],["thief","盜賊"],["merchant","商人"],["taekwon","跆拳少年"],["ninja","忍者"],["gunslinger","神槍手"],["knight","騎士"],["crusader","十字軍"],["wizard","巫師"],["sage","賢者"],["hunter","獵人"],["bard","吟遊詩人/舞孃(女)"],["priest","祭司"],["monk","武僧"],["assassin","刺客"],["rogue","流氓"],["blacksmith","鐵匠"],["alchemist","鍊金術師"],["star_gladiator","拳聖"],["soul_linker","悟靈士"]];
+const gmFix81Adv = {knight:"lord_knight",crusader:"paladin",wizard:"high_wizard",sage:"professor",hunter:"sniper",bard:"clown",priest:"high_priest",monk:"champion",assassin:"assassin_cross",rogue:"stalker",blacksmith:"whitesmith",alchemist:"creator",star_gladiator:"awakened_star_gladiator",soul_linker:"awakened_soul_linker"};
+const gmFix81Apply = (character, jobId, gender) => { if (!character || typeof character !== "object") return null; const job = gmFix81Jobs.some(([id]) => id === jobId) ? jobId : null; if (!job) return null; const before = character.job; character.job = job; character.look = character.look && typeof character.look === "object" ? character.look : {}; if (gender === "f" || gender === "m") character.look.gender = gender; character.level = 99; character.jobLevel = 167; character.exp = 0; character.jobExp = 0; character.gmSpecUnlock = true; character.spec = 0; character.secondarySpec = 1; character.tertiarySpec = 2; character.talents = {}; if (Array.isArray(character.skills)) character.skills = []; const adv = job === "bard" && character.look.gender === "f" ? "gypsy" : gmFix81Adv[job]; if (adv) { character.advancedJob = adv; character.glastRescued = true; } else { delete character.advancedJob; } character._syncAt = Date.now(); return { name: character.name || "?", before, job, gender: character.look.gender, advancedJob: character.advancedJob || null }; };
 function injectGmExtras(overlay) {
   if (!overlay || overlay.dataset.gmExtras) return;
   const box = overlay.firstElementChild;
@@ -772,6 +778,31 @@ function injectGmExtras(overlay) {
   })));
   fix80Wrap.append(fix80Status);
   wrap.append(fix80Wrap);
+
+  // fix81: GM 轉職（只給達令）選角色+職業，跳過任務直接 Lv99/Job167/三分支
+  const fix81Wrap = el("div", null, "border-top:1px solid #333;padding-top:10px;margin-top:10px");
+  fix81Wrap.append(el("b", "GM轉職（只給達令）"));
+  const fix81Status = el("div", "選角色與職業按轉職，跳過轉職任務/關卡：Lv99、Job167、三分支解鎖、天賦清空重點。舞孃選「吟遊詩人/舞孃(女)」+女性。", "font-size:12px;opacity:.85;margin-top:4px;white-space:pre-wrap");
+  const fix81Chars = el("select"); const fix81JobsSel = el("select"); const fix81Gender = el("select");
+  for (const [v,t] of [["f","女性(舞孃)"],["m","男性"]]) { const o=el("option",t); o.value=v; fix81Gender.append(o); }
+  for (const [id,t] of gmFix81Jobs) { const o=el("option",`${t} (${id})`); o.value=id; fix81JobsSel.append(o); }
+  fix81JobsSel.value = "bard";
+  const fix81Refresh = () => { const chars = readJSON(charactersKey, []); fix81Chars.innerHTML=""; chars.forEach((c,i)=>{ const o=el("option",`${c.name||"?"}（${c.job} Lv${c.level??1}/Job${c.jobLevel??1}）`); o.value=i; fix81Chars.append(o); }); if (chars.length>2) fix81Chars.value = String(chars.length-1); };
+  fix81Refresh();
+  fix81Wrap.append(gmExtraRow(fix81Chars, fix81JobsSel, fix81Gender, gmExtraButton("GM轉職", () => {
+    try { backupLocal(); } catch {}
+    const characters = readJSON(charactersKey, []);
+    const character = characters[Number(fix81Chars.value)];
+    const r = gmFix81Apply(character, fix81JobsSel.value, fix81Gender.value);
+    if (!r) { fix81Status.textContent = "找不到角色或職業，未修改。"; return; }
+    progressStorage.setItem(slotProgressKey(charactersKey), JSON.stringify(characters));
+    try { localStorage.setItem(charactersKey, JSON.stringify(characters)); } catch {}
+    window.dispatchEvent(new CustomEvent("ro-survivors:gm-applied")); window.dispatchEvent(new Event("ro-local-save-replaced")); window.dispatchEvent(new StorageEvent("storage"));
+    fix81Refresh();
+    fix81Status.textContent = `✅ fix81 已轉職：${r.name} ${r.before}→${r.job}${r.job==="bard"&&r.gender==="f"?"（舞孃）":""} Lv99/Job167 三分支解鎖${r.advancedJob?` 進階${r.advancedJob}`:""}。\n城鎮等上傳後重新整理，進角色面板點天賦；不要再按舊的待套用（會覆蓋）。`;
+  })));
+  fix81Wrap.append(fix81Status);
+  wrap.append(fix81Wrap);
   const cardsSection = sections().find((s) => s.firstElementChild.textContent === "卡片");
   if (cardsSection) box.insertBefore(wrap, cardsSection); else box.append(wrap);
   const grants = sections().find((s) => s.firstElementChild.textContent.startsWith("全服發放"));
