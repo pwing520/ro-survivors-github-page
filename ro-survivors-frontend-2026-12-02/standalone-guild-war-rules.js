@@ -175,8 +175,8 @@ export function freshBuild(job) {
   return {skills:[],gear,cards:[],accessory2Cards:[],talents:{},spec:null};
 }
 
-// fix82: prerequisites and row thresholds are free (no straight-line lock);
-// fix83: left/right paths of one skill are both freely pickable (no mutual exclusion, no prereq/row lock).
+// Prerequisites are free (no straight-line lock); row total gate stays.
+// fix84: per-layer left/right pair — one side per layer, next layer free; row total gate stays.
 export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySpec}={}){
   const def=WAR_JOBS[job];
   if(!def||!talents||typeof talents!=="object"||Array.isArray(talents)||
@@ -202,6 +202,8 @@ export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySp
       if(a.job===t.job&&a.branch===t.branch&&a.row<t.row)before+=n;
     }
     if(before<t.points)return false;
+    // fix84: per-layer a/b pair — same skill stem + row, only one side.
+    if(t.path&&entries.some(([key])=>{const a=WAR_TALENTS[key];return a.job===t.job&&a.branch===t.branch&&a.row===t.row&&a.path&&a.path.slice(0,-1)===t.path.slice(0,-1)&&a.path!==t.path}))return false;
   }
   return true;
 }

@@ -601,9 +601,9 @@ export function createWikiLibrary(data) {
     return {...node,key:job.key+":"+node.id,label,conditions,first,last};
   });
   add("talents",t("天賦圖鑑","Talent library", "Guia de talentos"),t("分支、前置與滿級效果","Paths, requirements and max ranks", "Caminhos, requisitos e níveis máximos"),"npc_minister","payon",()=>
-    p(t("選擇職業查看各分支。同一技能的左右路線都能點，不互斥、不需先點滿前置；但照規矩，前幾層累計點數到了才能往下點，點數預算與已選分支仍有限制。武器或盾牌限定的效果，需裝備對應部位才會生效。",
-      "Choose a job to see each branch. Both left/right paths of one skill can be picked, with no mutual exclusion and no prerequisites; but points spent in earlier rows must reach each row's total before picking further down, and point budget and chosen branches still apply. Weapon and shield effects require the matching equipment.",
-        "Escolha uma classe para ver as ramificações. Ambos os caminhos esquerdo/direito de uma habilidade podem ser escolhidos, sem exclusão mútua e sem pré-requisitos; mas os pontos nas linhas anteriores precisam atingir o total de cada linha para descer, e o orçamento de pontos e as ramificações escolhidas ainda se aplicam. Efeitos de arma e escudo exigem o equipamento correspondente.")) +
+    p(t("選擇職業查看各分支。同一技能每一層的左右路線只能選一邊，下一層可再自由選左或右；不需先點滿前置，但照規矩，前幾層累計點數到了才能往下點，點數預算與已選分支仍有限制。武器或盾牌限定的效果，需裝備對應部位才會生效。",
+      "Choose a job to see each branch. At each layer of one skill only one of the left/right paths can be picked; the next layer is a fresh free choice. No prerequisites; but points spent in earlier rows must reach each row's total before picking further down, and point budget and chosen branches still apply. Weapon and shield effects require the matching equipment.",
+        "Escolha uma classe para ver as ramificações. Em cada camada de uma habilidade só um dos caminhos esquerdo/direito pode ser escolhido; a próxima camada é uma nova escolha livre. Sem pré-requisitos; mas os pontos nas linhas anteriores precisam atingir o total de cada linha para descer, e o orçamento de pontos e as ramificações escolhidas ainda se aplicam. Efeitos de arma e escudo exigem o equipamento correspondente.")) +
     links("progress","skills","jobs"));
   jobPanes("talents",job=>{
     const nodes = talentRows(job);
