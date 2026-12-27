@@ -14,6 +14,10 @@ export const PYRAMID_NAMES_ZH = Object.freeze({
   "Mummy": "木乃伊", "Ancient Mummy": "邪惡木乃伊", "Isis": "蛇女",
   "Matyr": "黑狐", "Mimic": "寶箱怪",
 });
+export const PYRAMID_NAMES_JA = Object.freeze({
+  "Mummy": "マミー", "Ancient Mummy": "エンシェントマミー", "Isis": "イシス",
+  "Matyr": "マーター", "Mimic": "ミミック",
+});
 
 // Retain the replaced wave roles' gear rewards and rates. Cards are not aliased:
 // a Mummy must never award an unrelated monster's card.
@@ -181,7 +185,8 @@ export function updatePyramidPartyFlow(game) {
   const key = `${cells.join(",")}|${walk.warpsKey}`;
   walk.flowPlayers = players;
   if (walk.flowCell === MULTI_FLOW && walk.partyFlowKey === key) return true;
-  const { w, h, mask, dist, queue } = walk;
+  // The party field replaces an unfinished search from the player.
+  const dist = walk.flow?.abandon() ?? walk.dist, { w, h, mask, queue } = walk;
   const owner = walk.flowOwner ?? (walk.flowOwner = new Uint8Array(w * h));
   dist.fill(UNREACHED);
   let head = 0, tail = 0;

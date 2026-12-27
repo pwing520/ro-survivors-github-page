@@ -1,4 +1,4 @@
-import {WORLD_BOSS_PACE} from "./standalone-world-boss-protocol.js";
+import {bossOf, WORLD_BOSS_PACE} from "./standalone-world-boss-protocol.js";
 import {validPvpMonster,PVP_TIMED_CHEST_LIMIT,pvpRoomLimit} from "./standalone-pvp-protocol.js";
 export const PARTY_VERSION = 2;
 export const PARTY_LIMIT = 3;
@@ -91,11 +91,11 @@ export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.
 // Battle speed multipliers the leader may choose (matches the solo x1/x2/x3 picker).
 export const PARTY_PACES = Object.freeze([1,2,3]);
 export const partyStageAllowed = stage => typeof stage === "string" && partyStages.has(stage);
-// The world boss (Maya in Ant Hell, standalone-world-boss.js) can be hunted as a
+// The dungeon boss (BOSS_MODES in standalone-world-boss-protocol.js) can be hunted as a
 // party. It is not an expedition stage: its trip always says world: 1 and runs at
 // the fixed standard difficulty and world boss speed; only level-up banking and the
 // card pick time are the leader's.
-export const PARTY_WORLD_BOSS_STAGE = "ant_nest";
+export const PARTY_WORLD_BOSS_STAGE = bossOf("dungeon").stage;
 const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1});
 
 // Large expeditions: separate trips, never selectable by the ordinary/quick
@@ -147,6 +147,18 @@ const sharedBossTrip = value => value.diff?.world === 1
   ? {stage:PARTY_SHARED_BOSS_STAGE,diff:{...STANDARD_DIFF, world:1, pace:WORLD_BOSS_PACE}} : null;
 export const PARTY_SHARED_BOSS_TRIP = Object.freeze(sharedBossTrip({diff:{world:1}}));
 
+// The PK arena (extensions/pk-arena) works the same way: the party enters one of
+// its rooms together and fights there as one team. code: that room's code, in the
+// form pkTag() gives it, or absent for a public room.
+export const PARTY_PK_ARENA_STAGE = "pk_arena";
+const ROOM_TAG = /^(?! )[\p{L}\p{N} _-]{1,12}(?<! )$/u;
+const pkArenaTrip = ({code}) => code === undefined || typeof code === "string" && ROOM_TAG.test(code)
+  ? {stage:PARTY_PK_ARENA_STAGE,diff:{...STANDARD_DIFF, pace:1},...code === undefined ? {} : {code}} : null;
+export const PARTY_PK_ARENA_TRIP = Object.freeze(pkArenaTrip({}));
+
+// The trips whose fight runs outside the party's room, which waits in the lobby.
+export const partyHuntTrip = stage => ({[PARTY_SHARED_BOSS_STAGE]:PARTY_SHARED_BOSS_TRIP,[PARTY_PK_ARENA_STAGE]:PARTY_PK_ARENA_TRIP}[stage] ?? null);
+
 // Who may remove a member that dropped out: the leader, or while the leader is
 // offline the first member who is not. members: [{mid, online}] in join order.
 export const partyDecider = (leader, members) =>
@@ -164,6 +176,7 @@ export function validatePartyTrip(value) {
   }
   if (record(value) && value.stage === PARTY_WORLD_BOSS_STAGE) return worldBossTrip(value);
   if (record(value) && value.stage === PARTY_SHARED_BOSS_STAGE) return sharedBossTrip(value);
+  if (record(value) && value.stage === PARTY_PK_ARENA_STAGE) return pkArenaTrip(value);
   if (!record(value) || !partyStageAllowed(value.stage) || !record(value.diff)) return null;
   const diff = {};
   for (const [key,max] of Object.entries(PARTY_DIFF_LIMITS)) {

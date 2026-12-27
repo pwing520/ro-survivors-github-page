@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createGuildWar} from "../server/guild-war.mjs";
+import {walkPace} from "../server/guild-war-combat.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {WAR_CARDS, cardType, SLOTS, PVP_RATIO, METAL_HP, CENTER, CELL, freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
@@ -125,6 +126,33 @@ function farmTo(war,target){
   arena.tick();
 }
 
+// The service must know how fast each player really walks, battle loot included,
+// or it would hold back honest ones.
+async function verifyWalking(page,war,label){
+  const speed=()=>page.evaluate(()=>{const g=window.__warGame();return {me:g.guildWar.me,own:g.classDef.speed*1.3*g.stats.speedMult};});
+  const {me,own}=await speed(),p=war.arena.player(me);
+  assert.ok(Math.abs(walkPace(p)-own)<.01,`${label}: the game walks ${own}, the service expects ${walkPace(p)}`);
+  const {control}=war.arena;let steps=0,refused=0,far=0;
+  war.arena.control=(id,input)=>{
+    const from=[p.x,p.y],reply=control(id,input);
+    if(id===me&&input?.life===p.life&&p.hp>0&&Math.hypot(input.x-from[0],input.y-from[1])>1){
+      steps++;far+=Math.hypot(p.x-from[0],p.y-from[1]);
+      if(p.x!==input.x||p.y!==input.y)refused++;
+    }
+    return reply;
+  };
+  // Nobody is hurt or slowed meanwhile.
+  const peace=setInterval(()=>{p.protect=Infinity;p.hp=p.mhp;},40);
+  try{
+    for(const key of ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]){
+      await page.keyboard.down(key);await page.waitForTimeout(900);await page.keyboard.up(key);
+    }
+    await page.waitForTimeout(250);
+  }finally{clearInterval(peace);war.arena.control=control;p.protect=0;}
+  console.log("Walking",label,Math.round(own),"a second:",steps,"steps,",Math.round(far),"px,",refused,"refused");
+  assert.ok(steps>15&&far>200,`${steps} steps, ${far} px`);
+  assert.equal(refused,0);
+}
 async function verifyProgression(a,b,war){
   // Keep the shared room live. Isolate a single player's kills from incidental
   // attacks, and collect their drops only once the first elite has died.
@@ -378,7 +406,7 @@ async function verifyHunter(page,screen){
   for(const id of bowCards)await dialog.locator('[data-card="'+id+'"]').click();
   await checkSockets(dialog,bowCards,16);
   await dialog.locator('[data-equipment="weapon"] .war-socket-gear').click();
-  await dialog.getByRole("button",{name:"只看王卡"}).click();
+  await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
   await screen(page,"hunter-cards");
   await page.setViewportSize({width:390,height:740});
   await dialog.locator(".war-back-to-gear").click();
@@ -1326,12 +1354,15 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     assert.equal(await filter.inputValue(),"weapon");
     assert.equal(await dialog.locator('[data-card="4146"]:visible').count(),0);
     await filter.selectOption("");
-    await dialog.getByRole("button",{name:"只看王卡"}).click();
+    await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
+    const shown=await dialog.locator(".war-cards [data-card]:visible").evaluateAll(cards=>cards.map(c=>c.dataset.card));
+    assert.deepEqual(shown.sort(),Object.keys(WAR_CARDS).filter(id=>WAR_CARDS[id].mvp).sort());
     const maya=dialog.locator('[data-card="4146"]');
+    assert.equal(await maya.locator(".war-mvp").textContent(),"MVP");
     await maya.click();
     assert.equal(await maya.getAttribute("aria-pressed"),"true");
     await dialog.locator('[data-card="4128"]').click();
-    await dialog.getByRole("button",{name:"只看王卡"}).click();
+    await dialog.getByRole("button",{name:"只看 MVP 卡片"}).click();
     await dialog.locator('[data-card="4075"]').click();
     await dialog.getByText(/盾牌插槽已滿/).waitFor();
     await dialog.locator('[data-equipment="shield"] [data-equipped-card="4128"] .war-eject').click();
@@ -1466,6 +1497,8 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   await a.waitForFunction(([x,y])=>Math.hypot(window.__warGame().player.x-x,window.__warGame().player.y-y)>8,pos);
   await a.keyboard.up("ArrowRight");
   const rolls=await verifyProgression(a,b,war);
+  await verifyWalking(a,war,"desktop");
+  await verifyWalking(b,war,"mobile, after chests");
   // Die again and leave. The same account must wait in town for the remainder
   // of the ten seconds, without restarting the clock on each dialog visit.
   // Let the client resume and the 2.2s spawn protection expire.

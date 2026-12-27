@@ -3,6 +3,7 @@
 import {profiles,modifiers,classes} from "./guild-war-data.mjs";
 import {WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
+import {battleSpeed} from "./walking.mjs";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -40,9 +41,12 @@ function rebuild(p){
     sum(s,t.stats?.[rank-1]);
     if(t.skill)sum(mods[t.skill]??={},t.per,rank);
   }
+  // Only the PK arena has these: jewels and gear that improve one skill.
+  for(const [id,values] of Object.entries(p.skillMods??{}))sum(mods[id]??={},values);
   const items=lootStats(p.loot);
+  const job={...classes[p.look.job],...p.body};
+  const pace=job.pace*(1+(s.speedMult??0)+battleSpeed(items.speedMult??0));
   sum(s,items);
-  const job=classes[p.look.job];
   const str=attr(30+(s.str??0)),dex=attr(30+(s.dex??0)),int=attr(30+(s.int??0));
   const agi=30+(s.agi??0),luk=30+(s.luk??0),vit=30+(s.vit??0);
   const atk=p.stats.attack,matk=(100+(s.matk??0)+3*int)*(1+(s.timeholderMatk??0));
@@ -59,8 +63,10 @@ function rebuild(p){
   s.doubleChance=(s.doubleChance??0)+dex*.001+luk*.0005;
   s.potion=1+vit*.02+(s.potionMult??0);
   s.hpScale=(1+(items.hpRatio??0)+(items.flatHp??0)/job.hp)*(1+.02*vit)/(1+.02*(vit-(items.vit??0)));
-  stats.set(p,{s,mods,powers,matk,dex});
+  stats.set(p,{s,mods,powers,matk,dex,pace});
 }
+// How fast this player really walks, in map pixels per second.
+export const walkPace=p=>stats.get(p).pace;
 export function prepareCombat(p,at,changed){
   p.cooldowns??={};
   p.effects??={};
@@ -150,14 +156,15 @@ function outgoing(p,id,a,m,target,level,at,random){
   const repeats=a.count+(a.type==="single"?0:(m.count??0))+(m.bolts??0);
   if(m.repeat)scale*=2;
   const damage=a.damage+(m.bonusDamage??0)+(id==="lokis_veil"?(s.veilDmg??0)*8:0);
-  let total=damage*repeats*strength;
+  const base=damage*repeats*strength;
+  let total=base;
   if(a.basic&&(s.hindAlways||buff(p,"hindsight",at))&&random()<.3+(s.hindChance??0)){
     total+=24*powers.magic*(1+(s.hindDmg??0))*(s.hindTwice?2:1);
   }
-  return Math.round(total*scale*(.9+random()*.2));
+  return {amount:Math.round(total*scale*(.9+random()*.2)),basicShare:total>base?base/total:1};
 }
 
-export function createWarCombat({players,targets,level,random,record,strike}){
+export function createWarCombat({players,targets,level,random,record,strike,onDamage}){
   const hpScale=p=>stats.get(p).s.hpScale*(1+.005*(level()+p.bonus-1));
   function heal(p,value,src,from=p){
     if(!alive(p)||!Number.isFinite(value)||value<=0)return;
@@ -231,8 +238,17 @@ export function createWarCombat({players,targets,level,random,record,strike}){
   function reflect(p,from,amount,at){
     const {s}=stats.get(p);
     const melee=dist(p,from)<=90;
-    const ratio=buff(p,"advancedReject",at)+(s.reflect??0)+(melee?s.meleeReflect??0:0);
-    if(ratio>0)strike(p,from.id,Math.max(1,amount*ratio),at,true);
+    const active=buff(p,"advancedReject",at);
+    const ratio=active+(s.reflect??0)+(melee?s.meleeReflect??0:0);
+    if(ratio>0){
+      const dealt=strike(p,from.id,Math.max(1,amount*ratio),at,true);
+      if(onDamage&&dealt>0){
+        const skill=active&&Object.keys(p.effects).find(id=>p.effects[id].until>at&&p.effects[id].advancedReject===active);
+        const share=skill?dealt*(active/ratio):0;
+        if(share>0)onDamage(p,skill,share);
+        if(dealt>share)onDamage(p,"reflect",dealt-share);
+      }
+    }
     if(melee&&from.id<0&&!from.guardianGuild&&s.xmasIceGuard&&random()<s.xmasIceGuard){
       from.stunnedUntil=at+2000;
       record("control",{to:from.id,stun:2,slow:0});
@@ -360,11 +376,18 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     }
     for(const q of victims){
       if(!alive(p))break;
-      const amount=outgoing(p,id,a,m,q,level(),at,random);
+      const {amount,basicShare}=outgoing(p,id,a,m,q,level(),at,random);
       if(amount>0){
         const dealt=strike(p,q.id,amount,at,false,a.school==="magic",a.element==="fire");
         // An evaded or blocked hit cannot also deliver an on-hit status.
         if(!dealt)continue;
+        // PK credits the equipped skill, even if its visual effect is a clone.
+        // Hindsight shares one hit roll, defence and cap with the basic attack.
+        if(onDamage){
+          const direct=dealt*basicShare;
+          if(direct>0)onDamage(p,id,direct);
+          if(dealt>direct)onDamage(p,"hindsight",dealt-direct);
+        }
         if(s.lifesteal)heal(p,dealt*s.lifesteal/hpScale(p),"lifesteal");
         if(s.hunterFlyChance&&random()<s.hunterFlyChance)heal(p,dealt*.1/hpScale(p),"hunter_fly");
         // Players and the orc raiders are Demi-Human. The Emperium, guardians and skeletons are not.

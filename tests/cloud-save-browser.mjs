@@ -418,11 +418,15 @@ async function verifyLoginOptions(base) {
   const secret = login.locator('input[name="password"]');
   const readEmail = () => page.evaluate(() => Object.entries(localStorage)
     .find(([key]) => key.endsWith(":remembered-email"))?.[1]);
+  // What a service of the game gets as proof of sign-in.
+  const session = () => page.evaluate(async () => (await import("./cloud-save.js")).playerSession()?.token() ?? null);
   await checkPasswordLogin(login);
+  assert.equal(await session(), null);
   assert.ok(!await remember.isChecked());
   assert.equal(await readEmail(), undefined);
   await remember.check();
   const account = await passwordLogin(page, resetPassword, true);
+  assert.equal(await session(), testToken);
   assert.equal(await readEmail(), email);
   assert.ok(await page.evaluate(value => !Object.values(localStorage).some(item => item.includes(value)), resetPassword));
   await account.locator("#cloud-save-close").click();
@@ -444,6 +448,7 @@ async function verifyLoginOptions(base) {
   await page.locator("#sp-login-tab").click();
   await login.getByRole("button", {name: "登出"}).click();
   await checkPasswordLogin(login);
+  assert.equal(await session(), null);
   assert.equal(await address.inputValue(), email);
   assert.equal(await secret.inputValue(), "");
   assert.ok(await remember.isChecked());
@@ -713,10 +718,46 @@ async function verifyImportantActions(base) {
   assert.equal(resumed[runKey], undefined);
   assert.equal(resumed[stashKey].kafra, writes[beforePractice-1][stashKey].kafra + 1);
   await page.evaluate(id => window.shopTest.start(id), oldCharacter.id);
-  const loot = await commit(() => page.evaluate(() => window.shopTest.collect()), data => data[runKey]?.runLoot.length);
+  // Renew the lease now, so its own periodic upload stays out of the timings.
+  const renewed = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_claim"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await renewed;
+  const spend = () => page.evaluate(async key => {
+    const {progressStorage} = await import("./save-storage.js");
+    const stash = JSON.parse(progressStorage.getItem(key));
+    stash.kafra++;
+    progressStorage.setItem(key, JSON.stringify(stash));
+    window.dispatchEvent(new Event("ro-save-important"));
+  }, accountKey(base, stashKey));
+  const drop = () => page.evaluate(() => window.shopTest.collect());
+  const found = data => data?.[runKey]?.runLoot.length ?? 0;
+  const localLoot = () => page.evaluate(async key =>
+    JSON.parse((await import("./save-storage.js")).progressStorage.getItem(key))?.runLoot.length ?? 0, accountKey(base, runKey));
+
+  // A drop is on the device at once and joins the next upload within 10 s.
+  await commit(spend);
+  const sentAt = Date.now(), beforeDrop = writes.length;
+  const paced = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
+    found(r.request().postDataJSON().p_save.data) === 3, {timeout: 12000});
+  for (let i = 1; i <= 3; i++) {
+    await drop();
+    await page.waitForFunction(() => new Promise(done => setTimeout(() => done(true), 700)));
+    assert.equal(await localLoot(), i);
+  }
+  assert.equal(writes.length, beforeDrop, "drops wait for the run interval");
+  const loot = (await paced).request().postDataJSON().p_save.data;
+  assert.ok(Date.now() - sentAt > 9000 && Date.now() - sentAt < 11500, `paced upload after ${Date.now() - sentAt} ms`);
+  assert.equal(writes.length, beforeDrop + 1, "one upload carries every waiting drop");
+
+  // Settlement, sales and refinement do not wait, and take the drop along.
+  await drop();
+  assert.equal(found(await commit(spend)), 4);
+  // Neither does leaving the page.
+  await drop();
+  assert.equal(found(await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))))), 5);
   assert.equal(loot[runKey].runLoot.at(-1).id, 2311);
-  assert.deepEqual(loot[runKey].runCards, [4115]);
-  assert.deepEqual(loot[runKey].runEggs, [9001]);
+  assert.deepEqual(loot[runKey].runCards, [4115, 4115, 4115]);
+  assert.deepEqual(loot[runKey].runEggs, [9001, 9001, 9001]);
   assert.ok(await page.evaluate(() => window.saveRequests.length > 0 && window.saveRequests.every(Boolean)));
   await commit(() => page.evaluate(async key => {
     const {progressStorage} = await import("./save-storage.js");
@@ -923,6 +964,91 @@ async function verifyBlockedCloudLoad(base) {
   await blocker.locator("#cloud-device-retry").click();
   await blocker.waitFor({state: "detached", timeout: 8000});
   assert.equal(await storedName(page), "OtherDevice");
+  await page.context().close();
+}
+
+// The server can hold an upload whose acknowledgement never matches it: the
+// browser resends the request after a dropped connection, or a slow upload lands
+// after the next one was prepared. Both answer "conflict", and both are still
+// this device's own progress, so the run on screen must go on.
+async function verifyOwnConflicts(base) {
+  row = null;
+  password = resetPassword;
+  const lease = randomUUID();
+  const commit = args => {
+    if (args.p_revision !== (row?.revision ?? null)) return {conflict: true};
+    const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
+    row = {...head, save: args.p_save};
+    return head;
+  };
+  const protection = {
+    history: [],
+    rpc(name, args) {
+      if (name === "ro_cloud_claim") {
+        return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      }
+      assert.equal(name, "ro_cloud_commit");
+      return commit(args);
+    },
+  };
+  const page = await startDevice(base, {width: 1024, height: 768}, oldCharacter, true, protection);
+  const panel = await passwordLogin(page, resetPassword);
+  await panel.locator("#cloud-save-close").click();
+  await page.locator("#slots").getByText(oldCharacter.name, {exact: true}).first().click();
+  await page.locator("#btn-play").click();
+  await page.locator("#charselect.hidden").waitFor({state: "attached"});
+  const checkpoint = async name => {
+    await setName(page, name);
+    await page.evaluate(() => window.dispatchEvent(new Event("ro-save-important")));
+  };
+  const blocker = page.locator("#cloud-device[open]");
+  const cloudName = () => row.save.data[charactersKey][0].name;
+  const expectUploaded = async name => {
+    const until = Date.now() + 20000;
+    const status = page.locator("#charselect .cloud-sync-status");
+    while (Date.now() < until && !await blocker.count() &&
+        (cloudName() !== name || await status.textContent() !== "進度已同步。")) await page.waitForTimeout(100);
+    if (await blocker.count()) assert.fail("the player's own upload interrupted play: " + await blocker.innerText());
+    assert.equal(cloudName(), name);
+    assert.equal(await storedName(page), name);
+  };
+  const intercept = handler => page.route("**/rpc/ro_cloud_commit", handler, {times: 1});
+
+  // The first copy was saved, its answer was lost, and the browser sent it again.
+  await intercept(route => {
+    const args = route.request().postDataJSON();
+    commit(args);
+    return route.fulfill({json: commit(args)});
+  });
+  await checkpoint("SentTwice");
+  await expectUploaded("SentTwice");
+  await checkpoint("AfterResend");
+  await expectUploaded("AfterResend");
+
+  // The first upload timed out here but reaches the server just before the second.
+  let late;
+  await intercept(route => {
+    late = route.request().postDataJSON();
+    return route.abort("timedout");
+  });
+  await checkpoint("ArrivesLate");
+  while (!late) await page.waitForTimeout(50);
+  await intercept(route => {
+    commit(late);
+    return route.fulfill({json: commit(route.request().postDataJSON())});
+  });
+  await checkpoint("AfterLate");
+  await expectUploaded("AfterLate");
+
+  // A different device's save in the same position still stops this one.
+  await intercept(route => {
+    row = {...row, revision: randomUUID(), save: structuredClone(row.save)};
+    row.save.data[charactersKey][0].name = "OtherDevice";
+    return route.fulfill({json: commit(route.request().postDataJSON())});
+  });
+  await checkpoint("LocalOnly");
+  await blocker.getByText(/回到首頁後會自動載入雲端存檔/).waitFor({timeout: 8000});
+  assert.equal(cloudName(), "OtherDevice");
   await page.context().close();
 }
 
@@ -1820,6 +1946,8 @@ try {
   await verifyPlayerMail(base);
   console.log("Checking lost save responses and a subsequent cross-device conflict during play");
   await verifyProtectedSync(base);
+  console.log("Continuing play when a conflict comes from this device's own upload");
+  await verifyOwnConflicts(base);
   console.log("Keeping play paused while another tab prevents the cloud save from loading");
   await verifyBlockedCloudLoad(base);
   console.log("Preserving unsynced changes from a linked legacy save at upgrade");

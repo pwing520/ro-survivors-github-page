@@ -658,15 +658,14 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
 #sd-list .stg-card.open .stg-state { color: #8f4b4f; border-color: #ebbfc1; }
 #sd-list .stg-card.cleared .stg-state { background: #9e5f62; border-color: #7d3d41; }
 #sd-detail .stg-banner-lv { background: #9e5f62; text-shadow: 1px 1px 0 #461e20; }
-/* 副本王 is being retired: mark its card and banner. */
+/* A hunt that gives no prizes for now: its card and banner. */
 #sd-list .stg-card, #sd-detail .stg-banner { position: relative; }
-.special-dungeons-window .sd-closing { position: absolute; top: 8px; right: 8px; z-index: 1; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1.5; padding: 0 8px; border-radius: 8px; background: #c0392b; color: #fff; text-shadow: none; white-space: nowrap; }
-#sd-list .sd-closing { top: auto; bottom: 8px; }
+.special-dungeons-window .sd-prizes-off { position: absolute; top: 8px; right: 8px; z-index: 1; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1.5; padding: 0 8px; border-radius: 8px; background: #c0392b; color: #fff; text-shadow: none; white-space: nowrap; }
+#sd-list .sd-prizes-off { top: auto; bottom: 8px; }
 /* The phone strip's cards are too narrow for the status and this tag side by side. */
 @media (max-width: 479px), (max-width: 720px) and (min-height: 451px) {
-  #sd-list .stg-card:has(.sd-closing) { width: min(248px, 90%); }
+  #sd-list .stg-card:has(.sd-prizes-off) { width: min(248px, 90%); }
 }
-
 .special-dungeons-window .sd-rules { margin: 0; padding-left: 18px; font-size: var(--fs-md); line-height: 1.5; }
 .special-dungeons-window .sd-rules li { margin: 2px 0; }
 .special-dungeons-window .sd-prize { display: flex; align-items: center; gap: 10px; font-size: var(--fs-md); }
@@ -789,6 +788,16 @@ body.pad-nav #sd-close { display: none; }
 @container (max-width: 460px) {
   .wb-prizes dl { gap: 4px 8px; grid-template-columns: minmax(0, 4em) 1fr; }
 }
+/* Leave the space above the player clear for the MVP badge. */
+#announce.below-mvp { top: 61%; }
+#hud:has(#announce.below-mvp.show, #timer.loot:not(.mvp)) #toasts {
+  top: 42%; left: 22%; width: 40%;
+}
+@media (orientation: portrait) {
+  #hud:has(#announce.below-mvp.show, #timer.loot:not(.mvp)) #toasts {
+    top: 21%; left: 50%; width: 94%;
+  }
+}
 /* On direct entry the announcement and the world health panel appear together. */
 body:has(#wb-hud) #announce { top: auto; bottom: 24%; font-size: var(--fs-xl); }
 .wb-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(40, 26, 20, .35); overflow: hidden; }
@@ -851,6 +860,17 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 #wb-result .wb-result-grid small { grid-column: 1 / -1; justify-self: end; color: var(--ro-muted, #6c7896); }
 #wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
 @media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }
+/* Keep the victory notice clear of the MVP above the player's head. */
+#wb-hud.wb-defeated .wb-bar, #wb-hud.wb-defeated .wb-run { display: none; }
+@media (orientation: landscape) {
+  #wb-hud.wb-defeated { left: 12px; width: min(32vw, 420px); transform: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #wb-hud.wb-defeated { top: 158px; width: 28vw; font-size: 11px; }
+}
+@media (orientation: portrait) {
+  #wb-hud.wb-defeated { top: 55%; }
+}
 
 /* Keep the selected job, skill and effect readable on hover and touch. */
 #jw-content .inv-chip.active {
@@ -905,7 +925,7 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 }
 
 .raid-tank-option {
-  display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px;
+  display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:3px 8px;
   min-height:42px; padding:5px 10px; box-sizing:border-box; cursor:pointer;
   border:1px solid #b8c6dd; border-radius:5px; background:#f8faff; color:#263b56;
   text-shadow:none; font-size:14px;
