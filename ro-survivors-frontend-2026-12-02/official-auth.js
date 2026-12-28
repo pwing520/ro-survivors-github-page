@@ -1,4 +1,6 @@
-import {officialSite, officialAPI, testAPI, applyAPISelection} from "./official-account.js";
+import {installCloudSave, playerMailbox, watchLocalProfile} from "./cloud-save.js?v=20261228fix87";
+import {sameProgress} from "./cloud-save-sync.js?v=20261228fix87";
+import {installSaveStatus} from "./save-status.js?v=20261228fix87";
 import {siteSessions} from "./official-session.js";
 import {startPairing, reviewPairing} from "./official-pairing.js";
 import {serveGame} from "./official-game-access.js";
@@ -73,7 +75,7 @@ async function officialClient(refresh, saved, config) {
   return createClient(officialAPI, publishableKey, {
     auth:{persistSession:Boolean(saved), autoRefreshToken:refresh, detectSessionInUrl:false,
       storageKey:saved?.key ?? "ro-grant-" + state},
-    global:{fetch:request},
+    global:{fetch:fullSaveFetch(request)},
   });
 }
 

@@ -618,7 +618,8 @@ async function verifyImportantActions(base) {
   const lease = randomUUID();
   const stashKey = "ro-survivors.account.v1";
   const runKey = "ro-survivors.run.v1." + oldCharacter.id;
-  const writes = [];
+  const writes = [], checkpoints = [];
+  let requireFull = false;
   row = null;
   const page = await startDevice(base, {width: 1280, height: 900}, oldCharacter, true, {
     gameHook: `
@@ -647,12 +648,20 @@ async function verifyImportantActions(base) {
         },
       };`,
     rpc(name, args) {
-      if (name === "ro_cloud_claim") return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+      if (name === "ro_cloud_claim") return {lease_id: lease, run_sync: 1, head: row && {revision: row.revision, updated_at: row.updated_at}};
       assert.equal(name, "ro_cloud_commit");
       assert.equal(args.p_lease, lease);
       assert.equal(args.p_revision, row?.revision ?? null);
       const head = {revision: randomUUID(), updated_at: new Date().toISOString()};
-      row = {...head, save: args.p_save};
+      let save = args.p_save;
+      if (save.format === "ro-survivors-run-v1") {
+        assert.equal(save.data, undefined, "a checkpoint cannot pass for a full save");
+        assert.ok(!Object.hasOwn(save.body.data, stashKey));
+        checkpoints.push(save.body);
+        if (requireFull) return {full: true};
+        save = {...save.body, data: {...save.body.data, [stashKey]: row.save.data[stashKey]}};
+      }
+      row = {...head, save};
       writes.push(row.save.data);
       return head;
     },
@@ -673,11 +682,15 @@ async function verifyImportantActions(base) {
   const dialog = await passwordLogin(page, resetPassword);
   await dialog.getByText(synced).waitFor();
   await dialog.locator("#cloud-save-close").click();
+  const body = response => {
+    const save = response.request().postDataJSON().p_save;
+    return save.body ?? save;
+  };
   const commit = async (action, matches = () => true) => {
     const saved = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
-      matches(r.request().postDataJSON().p_save.data), {timeout: 1800});
+      matches(body(r).data), {timeout: 1800});
     await action();
-    return (await saved).request().postDataJSON().p_save.data;
+    return body(await saved).data;
   };
   await page.locator("#btn-vendor").click();
   await page.locator('#shop-items [data-uid="sell"]').click();
@@ -738,23 +751,33 @@ async function verifyImportantActions(base) {
   await commit(spend);
   const sentAt = Date.now(), beforeDrop = writes.length;
   const paced = page.waitForResponse(r => r.url().endsWith("/rpc/ro_cloud_commit") &&
-    found(r.request().postDataJSON().p_save.data) === 3, {timeout: 12000});
+    found(body(r).data) === 3, {timeout: 12000});
   for (let i = 1; i <= 3; i++) {
     await drop();
     await page.waitForFunction(() => new Promise(done => setTimeout(() => done(true), 700)));
     assert.equal(await localLoot(), i);
   }
   assert.equal(writes.length, beforeDrop, "drops wait for the run interval");
-  const loot = (await paced).request().postDataJSON().p_save.data;
+  const loot = body(await paced).data;
+  assert.equal(checkpoints.length, 1, "only drops use the compact path");
+  assert.equal(loot[stashKey], undefined);
+  assert.deepEqual(row.save.data[stashKey], writes[beforeDrop - 1][stashKey]);
   assert.ok(Date.now() - sentAt > 9000 && Date.now() - sentAt < 11500, `paced upload after ${Date.now() - sentAt} ms`);
   assert.equal(writes.length, beforeDrop + 1, "one upload carries every waiting drop");
 
   // Settlement, sales and refinement do not wait, and take the drop along.
   await drop();
   assert.equal(found(await commit(spend)), 4);
+  assert.equal(checkpoints.length, 1, "a currency change stays atomic with the latest loot");
+  // A disabled server can decline without writing. Retry the same receipt in full.
+  requireFull = true;
   // Neither does leaving the page.
   await drop();
-  assert.equal(found(await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))))), 5);
+  const fallback = await commit(() => page.evaluate(() => window.dispatchEvent(new Event("pagehide"))),
+    data => !!data[stashKey] && found(data) === 5);
+  assert.equal(checkpoints.length, 2);
+  assert.equal(row.save.uploadId, checkpoints.at(-1).uploadId);
+  assert.deepEqual(row.save.data, fallback);
   assert.equal(loot[runKey].runLoot.at(-1).id, 2311);
   assert.deepEqual(loot[runKey].runCards, [4115, 4115, 4115]);
   assert.deepEqual(loot[runKey].runEggs, [9001, 9001, 9001]);
@@ -1025,6 +1048,23 @@ async function verifyOwnConflicts(base) {
   await checkpoint("AfterResend");
   await expectUploaded("AfterResend");
 
+  // A write is already on the server when a newer local change lands.
+  // Delivering the older response cannot label the newer change as synced.
+  await intercept(async route => {
+    const head = commit(route.request().postDataJSON());
+    await setName(page, "LocalAhead");
+    assert.equal(await page.evaluate(async () => (await import("./save-storage.js")).progressSaved()), true);
+    return route.fulfill({json: head});
+  });
+  await checkpoint("EarlyReply");
+  await page.waitForFunction(() =>
+    document.querySelector("#charselect .cloud-sync-status").textContent === "本機已保存。", null, {timeout: 8000});
+  assert.equal(cloudName(), "EarlyReply");
+  assert.equal(await storedName(page), "LocalAhead");
+  await page.evaluate(() => window.dispatchEvent(new Event("ro-save-important")));
+  await expectUploaded("LocalAhead");
+  assert.equal(await page.locator("#charselect .cloud-sync-status").textContent(), "進度已同步。");
+
   // The first upload timed out here but reaches the server just before the second.
   let late;
   await intercept(route => {
@@ -1060,7 +1100,7 @@ async function verifyProtectedSync(base) {
     history: [],
     rpc(name, args) {
       if (name === "ro_cloud_claim") {
-        return {lease_id: lease, head: row && {revision: row.revision, updated_at: row.updated_at}};
+        return {lease_id: lease, full_text: 1, head: row && {revision: row.revision, updated_at: row.updated_at}};
       }
       assert.equal(name, "ro_cloud_commit");
       assert.equal(args.p_lease, lease);
@@ -1095,6 +1135,10 @@ async function verifyProtectedSync(base) {
   const dropResponse = async (name, {leaseExpires = false} = {}) => {
     // The server commits normally. Only the response is lost.
     await page.route("**/rpc/ro_cloud_commit", route => {
+      if (name === "CheckpointOne") {
+        assert.equal(route.request().headers()["content-type"], "text/plain");
+        assert.equal(route.request().postDataJSON().p_save.data[charactersKey][0].future.length, 270000);
+      }
       protection.rpc("ro_cloud_commit", route.request().postDataJSON());
       if (leaseExpires) lease = randomUUID();
       return route.abort("connectionreset");
@@ -1115,6 +1159,14 @@ async function verifyProtectedSync(base) {
     assert.equal(await blocker.count(), 0, "a lost acknowledgement must not interrupt play");
   };
   await enterGame();
+  // Exercise the real SDK and the ordinary lost-response receipt over both transports.
+  await page.evaluate(async key => {
+    const {progressStorage} = await import("./save-storage.js");
+    const slot = (await import("./save-slots.js")).saveKey(key);
+    const chars = JSON.parse(progressStorage.getItem(slot));
+    chars[0].future = "x".repeat(270000);
+    progressStorage.setItem(slot, JSON.stringify(chars));
+  }, charactersKey);
   await dropResponse("CheckpointOne");
   await checkpoint("CheckpointTwo");
   await expectSynced();
@@ -1182,6 +1234,8 @@ async function verifyProtectedSync(base) {
   await checkpoint("OnlyInCloud");
   await uploaded;
   await expectSynced();
+  await page.locator('#save-indicator[data-state="failed"]:visible').waitFor({timeout: 8000});
+  assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", {cancelable:true}))), true);
   await page.reload({waitUntil: "domcontentloaded"});
   await page.locator("#slots").getByText("OnlyInCloud").waitFor({timeout: 12000});
   await expectSynced();
@@ -1695,12 +1749,39 @@ try {
   console.log("Separating guest, multiple accounts and histories, including explicit guest transfer");
   await verifySaveSlots({base,startDevice,authKey,character,storedName});
   console.log("Checking guest mode with cloud saves disabled");
-  const guest = await startDevice(base, {width: 1280, height: 900}, null, false);
+  const guest = await startDevice(base, {width: 1280, height: 900}, null, false, {
+    legacySave: [[charactersKey, [oldCharacter]]],
+    gameHook: `
+      window.collectGuestLoot = async id => {
+        cl(); Gt.hide(); Es.ticker.stop();
+        await Zi(st(id), undefined, {...An, pace:1}, "prontera");
+        await W.world3d.whenReady();
+        window.cloudRequests = 0;
+        window.addEventListener("ro-save-important", () => window.cloudRequests++);
+        W.collect({kind:"loot", ref:2311, quality:2}, undefined, true);
+        W.collect({kind:"card", ref:4115, quality:1}, undefined, true);
+        W.collect({kind:"egg", ref:9001, quality:1}, undefined, true);
+      };`,
+  });
   assert.equal(await guest.locator("#sp-cloud").isHidden(), true);
   assert.equal(await guest.locator("#sp-account-tabs").isHidden(), true);
   await guest.locator("#sp-play").click();
   await guest.locator("#save-export").waitFor();
   assert.equal(await guest.locator("#save-cloud").isHidden(), true);
+  const runKey = "ro-survivors.run.v1." + oldCharacter.id;
+  await guest.evaluate(id => window.collectGuestLoot(id), oldCharacter.id);
+  const loot = await guest.evaluate(async key => {
+    const {progressStorage, progressSaved} = await import("./save-storage.js");
+    if (!await progressSaved()) throw Error("Guest checkpoint failed");
+    return JSON.parse(progressStorage.getItem(key));
+  }, runKey);
+  assert.equal(loot.runLoot.at(-1).id, 2311);
+  assert.deepEqual(loot.runCards, [4115]);
+  assert.deepEqual(loot.runEggs, [9001]);
+  assert.equal(await guest.evaluate(() => window.cloudRequests), 0);
+  await guest.reload({waitUntil: "domcontentloaded"});
+  assert.deepEqual(await guest.evaluate(async key =>
+    JSON.parse((await import("./save-storage.js")).progressStorage.getItem(key)), runKey), loot);
   await guest.context().close();
 
   console.log("Checking inline guest, login and registration tabs on a narrow screen");
