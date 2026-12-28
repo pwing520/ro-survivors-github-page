@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// fix87: Dogpp 詭計分支 (rogue branch 2, steal_coin) 同層未灰鎖.
+// fix88: Dogpp 詭計分支 (rogue branch 2, steal_coin) 同層未灰鎖.
 // Root cause was NOT pair grouping: s1a1 扒手 (steal_coin.a, max2) and
 // s1b1 貪婪打擊 (steal_coin.b, max3) share row1 + path stem, so WK pairs
 // them. Dogpp was created via GM轉職 with gmSpecUnlock (three branches),
 // and fix84 KK exempted three-branch selection from the pair lock, while
-// main tooltip also exempted gmSpecUnlock. fix87: gm keeps three-branch
+// main tooltip also exempted gmSpecUnlock. fix88: gm keeps three-branch
 // budget/selection, but per-layer left/right lock applies to everyone.
 // Already-invested nodes may continue (達令全滿 both sides / legacy saves
 // not washed); an uninvested sibling grey-locks.
@@ -65,7 +65,7 @@ const api = new Function("$n", "OK", "gm", "Js", "JT", `
 const T = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [`rogue.2.${k}`, v]));
 const can = (key, talents, sel = [0, 1, 2]) => api.KK(byKey[key], "rogue", 100, T(talents), sel);
 
-test("fix87 Dogpp 詭計: 貪婪打擊1/3 grey-locks 扒手 even with gm three-branch", () => {
+test("fix88 Dogpp 詭計: 貪婪打擊1/3 grey-locks 扒手 even with gm three-branch", () => {
   budgetLeft = 99;
   const t = { s1: 1, p0: 5 }; // earlier-row total 6 >= row1 合計 5
   assert.equal(can("s1a1", t), true);
@@ -82,7 +82,7 @@ test("fix87 Dogpp 詭計: 貪婪打擊1/3 grey-locks 扒手 even with gm three-b
   assert.equal(can("s1a1", picked, [2, 0]), false);
 });
 
-test("fix87 詭計 next layer free choice; row 合計 gate kept", () => {
+test("fix88 詭計 next layer free choice; row 合計 gate kept", () => {
   const t = { s1: 1, p0: 5, p1: 5, p2: 5, s1b1: 3 }; // earlier total 19 >= row3 合計 15
   assert.equal(api.talentRowRequirement("rogue", 2, 3), 15);
   assert.equal(can("s1a2", t), true); // next layer may pick a
@@ -92,7 +92,7 @@ test("fix87 詭計 next layer free choice; row 合計 gate kept", () => {
   assert.match(main, /const required=talentRowRequirement\(s,l,E\).*class="tier/);
 });
 
-test("fix87 達令全滿/legacy both invested continue; save not washed", () => {
+test("fix88 達令全滿/legacy both invested continue; save not washed", () => {
   budgetLeft = 0; // gm budget path still works via OK unlock
   const both = { s1: 1, p0: 5, s1a1: 1, s1b1: 1 };
   assert.equal(can("s1a1", both), true);
@@ -104,16 +104,16 @@ test("fix87 達令全滿/legacy both invested continue; save not washed", () => 
   assert.doesNotMatch(main, /n=a\.gmSpecUnlock\?null:a5/);
 });
 
-test("fix87 guild war 詭計 same-layer both invalid", async () => {
+test("fix88 guild war 詭計 same-layer both invalid", async () => {
   const { validWarTalents } = await import("../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js");
   const base = { "rogue.2.s1": 1, "rogue.2.p0": 5, "rogue.2.s1b1": 1 };
   assert.equal(validWarTalents("rogue", base, 2, "f"), true);
   assert.equal(validWarTalents("rogue", { ...base, "rogue.2.s1a1": 1 }, 2, "f"), false);
 });
 
-test("fix87 wiring version", () => {
-  assert.match(index, /20261228fix87/);
-  assert.match(index, /ro-fix87-badge/);
+test("fix88 wiring version", () => {
+  assert.match(index, /20261228fix88/);
+  assert.match(index, /ro-fix88-badge/);
   assert.doesNotMatch(index, /fix84/);
-  assert.match(cloud, /fix87 L:/);
+  assert.match(cloud, /fix88 L:/);
 });

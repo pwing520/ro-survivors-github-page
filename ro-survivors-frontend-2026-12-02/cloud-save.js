@@ -1,8 +1,8 @@
 import {officialSite, officialAPI, applyAPISelection} from "./official-account.js";
 import {fullSaveFetch} from "./cloud-full-transport.js";
-import * as sync from "./cloud-save-sync.js?v=20261228fix87";
-import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261228fix87";
-import {progressSaved, progressStorage} from "./save-storage.js?v=20261228fix87";
+import * as sync from "./cloud-save-sync.js?v=20261228fix88";
+import {saveKey, savePrefix, selectSaveSlot} from "./save-slots.js?v=20261228fix88";
+import {progressSaved, progressStorage} from "./save-storage.js?v=20261228fix88";
 
 // A cached pre-checkpoint helper still supports full v1 uploads.
 const {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload, runCheckpoint, sameProgress, uploadReceipt} = sync;
