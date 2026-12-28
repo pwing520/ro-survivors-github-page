@@ -1,6 +1,6 @@
-import {installCloudSave, playerMailbox, watchLocalProfile} from "./cloud-save.js?v=20261228fix87";
-import {sameProgress} from "./cloud-save-sync.js?v=20261228fix87";
-import {installSaveStatus} from "./save-status.js?v=20261228fix87";
+import {installCloudSave, playerMailbox, watchLocalProfile} from "./cloud-save.js?v=20261228fix88";
+import {sameProgress} from "./cloud-save-sync.js?v=20261228fix88";
+import {installSaveStatus} from "./save-status.js?v=20261228fix88";
 import {siteSessions} from "./official-session.js";
 import {startPairing, reviewPairing} from "./official-pairing.js";
 import {serveGame} from "./official-game-access.js";
