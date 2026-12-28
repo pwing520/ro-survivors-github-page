@@ -112,7 +112,11 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   const $ = selector => root.querySelector(selector);
   $("#town-exit").addEventListener("click", onExit);
   $("#town-character").addEventListener("click", onCharacter);
-  $("#town-character").addEventListener("keydown", event => {
+  const actions = $(".town-actions"), exit = $("#town-exit");
+  // Keep the plaza's settings handler, translated label and shortcut together.
+  const options = document.getElementById("lobby-options");
+  const plazaActions = options.parentElement;
+  actions.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation();
   });
   $("#town-retry").addEventListener("click", onRetry);
@@ -121,13 +125,12 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     $("#town-player-id").textContent = playerId ? `ID：${playerId}` : "";
     $("#town-player-id").hidden = !playerId;
   });
-  // Phones: 離開 sits in the heading's title bar and 人物/組隊 join the chat
-  // room button in one row inside the heading, instead of a second row below.
+  // Phones keep 離開 in the title bar and the other actions in the heading grid.
   const compact = window.matchMedia("(max-width: 600px)");
-  const actions = $(".town-actions"), exit = $("#town-exit");
   const layout = () => {
     if (compact.matches) { $(".town-heading-tools").append(actions); $(".town-heading > .ro-title").after(exit); }
     else { $(".town-minimap").before(actions); actions.append(exit); }
+    actions.append(options);
   };
   layout(); compact.addEventListener("change", layout);
   const releaseChatLayout = fitMobileChat(root, chatUI.chat.root);
@@ -142,7 +145,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     width: `${(area.bounds.x1 - area.bounds.x0) / area.w * 100}%`, height: `${(area.bounds.y1 - area.bounds.y0) / area.h * 100}%`,
   });
   return {
-    root,
+    root, options,
     status(value) {
       root.dataset.connection = value;
       renderCounts();
@@ -160,7 +163,11 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       $("#town-coordinates").textContent = `${Math.floor(x / area.cellSize)}, ${area.h - 1 - Math.floor(y / area.cellSize)}`;
       root.dataset.x = String(Math.round(x)); root.dataset.y = String(Math.round(y));
     },
-    destroy() { unwatchProfile(); releaseChatLayout(); compact.removeEventListener("change", layout); root.remove(); },
+    destroy() {
+      unwatchProfile(); releaseChatLayout(); compact.removeEventListener("change", layout);
+      plazaActions.append(options);
+      root.remove();
+    },
   };
 }
 
@@ -174,7 +181,15 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   let captainUI = null;
   let servicesUI = null;
   let quickParty = null;
-  let currentLook = look, lookSeq = 0;
+  const townLook = base => ({ ...base, artifact: guildService?.currentArtifact() });
+  let currentLook = townLook(look), lookSeq = 0;
+  function publishLook(base) {
+    const next = townLook(base);
+    if (disposed || JSON.stringify(next) === JSON.stringify(currentLook)) return;
+    currentLook = next;
+    lookSeq++;
+    void network?.sendLook(currentLook, lookSeq).catch(() => {});
+  }
   let seq = 0;
   const motionGate = createMotionGate(area.speed);
   let previous = { x: lobby.player.x, y: lobby.player.y }, velocity = { x: 0, y: 0 };
@@ -203,6 +218,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     busy: () => !!(partyUI?.working || quickParty?.seeking || pvpChallenges?.busy),
     warParty: () => partyUI?.room ? partyUI.warParty() : undefined,
     takeWarParty: () => partyUI?.takeWarParty(),
+    refreshArtifact: () => publishLook(currentLook),
     syncGuild: chatUI.syncGuild, readingGuild: () => chatUI.chat.currentChannel === "guild",
     refresh() {
       paintGuildBadge(lobby.nameLabel, guildService.badge());
@@ -265,10 +281,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     nativeSetAvatar.call(lobby, parts, nextLook, profile);
     captainUI?.refresh();
     servicesUI?.refresh();
-    if (nextLook && JSON.stringify(nextLook) !== JSON.stringify(currentLook)) {
-      currentLook = nextLook; lookSeq++;
-      void network?.sendLook(currentLook, lookSeq).catch(() => {});
-    }
+    if (nextLook) publishLook(nextLook);
   };
   function setMotion(peerId, motion) {
     const peer = remote.get(peerId);
@@ -334,7 +347,14 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
           paintGuildBadge(lobby.others.get(peerId)?.label, badge);
           if (lobby.menu?.id === peerId) lobby.menu.updateGuild?.();
         },
-        onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
+        onLook: (peerId, nextLook) => {
+          const peer = lobby.others.get(peerId);
+          if (disposed || !peer) return;
+          // A cosmetic-only change keeps the current sprite, animation and pose.
+          const previous = { ...peer.look, artifact: undefined };
+          if (JSON.stringify(previous) === JSON.stringify({ ...nextLook, artifact: undefined })) peer.look = nextLook;
+          else peer.setLook(nextLook);
+        },
         onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },
         onCount: number => { if (!disposed && generation === bootGeneration) ui.count(number); },
         onChat: message => { if (!disposed) { chatUI.message(message); if(message.origin!=="battle"&&remote.has(message.id))lobby.bubble(message.id, message.text); } },
@@ -370,11 +390,16 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   lobby.onlineEl.onclick = null;
   lobby.onlineEl.classList.remove("pick");
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; velocity = { x: 0, y: 0 }; motionGate.reset(); };
+  ui.options.addEventListener("click", stop);
   const visibility = () => { if (document.hidden) { stop(); lobby.sendPosition(0.016); } else network?.resync(); };
   const escape = event => {
-    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #game-friends, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-    chatUI.input.blur(); stop();
+    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #player-menu, #game-friends, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
+    // Let the game's normal Escape shortcut open settings outside chat rooms.
+    if (rooms.current || event.repeat) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      return;
+    }
+    stop();
   };
   const pageHide = () => { bootGeneration++; void network?.close(); network = null; };
   const pageShow = event => { if (event.persisted && !disposed) void boot(); };
@@ -408,6 +433,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       whisperIdentity.close?.();
       lobby.setAvatar = nativeSetAvatar;
       restoreCamera();
+      ui.options.removeEventListener("click", stop);
       window.removeEventListener("blur", stop); document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("keydown", escape, true); window.removeEventListener("pagehide", pageHide); window.removeEventListener("pageshow", pageShow);
       window.removeEventListener("offline", offline); window.removeEventListener("online", online);

@@ -57,6 +57,7 @@ try {
     const packed = paths.filter(path => path.startsWith("/assets/packs/"));
     assert.deepEqual(packed.sort(), index.startup.packs.map(pack => "/assets/" + pack.file).sort());
     assert.ok(!paths.includes("/standalone-town.js"));
+    assert.ok(!paths.some(path=>/^\/standalone-guild-(artifact|wearable)/.test(path)), "load rentals and costumes after the title screen");
     assert.ok(!paths.includes("/standalone-party-ui.js"), "the party menu loads at the south gate");
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
@@ -84,7 +85,8 @@ try {
     // 139: the search which leads monsters to the player (standalone-flow-field.js) is part of the engine.
     // 140: the sprite batches' GPU buffer (standalone-instance-buffer.js) is part of the renderer.
     // 141: the Sograt Desert stage and Phreeoni (standalone-phreeoni.js).
-    assert.ok(metrics.requests <= 141, "title request budget exceeded");
+    // 142: the Ice Dungeon stage and its cards (standalone-ice-dungeon.js).
+    assert.ok(metrics.requests <= 142, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);
