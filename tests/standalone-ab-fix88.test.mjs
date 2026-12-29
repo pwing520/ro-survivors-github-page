@@ -112,8 +112,8 @@ test("fix88 guild war 詭計 same-layer both invalid", async () => {
 });
 
 test("fix88 wiring version", () => {
-  assert.match(index, /20261228fix88/);
-  assert.match(index, /ro-fix88-badge/);
+  assert.match(index, /20261230fix89/);
+  assert.match(index, /ro-fix89-badge/);
   assert.doesNotMatch(index, /fix84/);
-  assert.match(cloud, /fix88 L:/);
+  assert.match(cloud, /fix89 L:/);
 });

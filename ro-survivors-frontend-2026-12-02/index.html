@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
-  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261228fix88","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261228fix88","./cloud-save-sync.js":"./cloud-save-sync.js?v=20261228fix88","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20261228fix88","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20261228fix88","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20261228fix88","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20261228fix88","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20261228fix88" ,"./save-status.js":"./save-status.js?v=20261228fix88","./save-transfer.js":"./save-transfer.js?v=20261228fix88"}}</script>
+  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261230fix89","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261230fix89","./cloud-save-sync.js":"./cloud-save-sync.js?v=20261230fix89","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20261230fix89","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20261230fix89","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20261230fix89","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20261230fix89","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20261230fix89" ,"./save-status.js":"./save-status.js?v=20261230fix89","./save-transfer.js":"./save-transfer.js?v=20261230fix89"}}</script>
     <meta charset="UTF-8" />
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
     <meta name="google" content="notranslate" />
@@ -38,9 +38,9 @@
       // load after the main game is idle so they never compete with first load.
       (function () { try{localStorage.removeItem("ro-diag-error")}catch(_){} var __normChars=function(){try{var a=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"null");if(!Array.isArray(a)||!a.length)return;var ch=false;a.forEach(function(c){if(c&&typeof c==="object"&&(!c.look||!c.look.gender)){c.look=Object.assign({gender:"m",hair:1,hairColor:0,cloth:0},c.look||{});ch=true;}});if(ch)localStorage.setItem("ro-survivors.characters.v1",JSON.stringify(a));}catch(_){}};__normChars();setInterval(__normChars,1500); var __diagShow=function(){try{var t=localStorage.getItem("ro-diag-error");if(!document.body)return;t=(t||"(no error)")+" | keys="+Object.keys(localStorage).map(function(k){return k+":"+(localStorage.getItem(k)||"").length}).join(",")+" | res="+performance.getEntriesByType("resource").filter(function(r){return r.name.indexOf("/build/")>0}).map(function(r){return r.name.split("/").pop()+":"+Math.round(r.duration)+"/"+(r.transferSize||0)}).join(",");var d=document.getElementById("ro-diag-fixed")||document.createElement("pre");d.id="ro-diag-fixed";d.style.cssText="position:fixed;left:8px;top:48px;z-index:999999;max-width:92vw;max-height:45vh;overflow:auto;background:#111;color:#0f0;padding:10px;font-size:12px;white-space:pre-wrap";var __cs=[];try{__cs=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"[]")}catch(_){}d.textContent="DIAG chars="+(Array.isArray(__cs)?__cs.length:"?")+" look="+(Array.isArray(__cs)?__cs.filter(function(c){return c&&c.look&&c.look.gender}).length:"?")+" | "+t;document.body.appendChild(d);}catch(_){}};if(location.search.indexOf("diag")>=0)setInterval(__diagShow,800);
         ["error","warn"].forEach(function(m){var o=console[m];console[m]=function(){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | CONSOLE "+m+": "+Array.prototype.map.call(arguments,function(a){return String(a&&a.stack||a)}).join(" ").slice(0,500)))}catch(_){}return o.apply(console,arguments);};});window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
-          "./standalone-cloud-save.js?v=20261228fix88",
-          "./standalone-gm.js?v=20261228fix88",
-          "./standalone-grants.js?v=20261228fix88",
+          "./standalone-cloud-save.js?v=20261230fix89",
+          "./standalone-gm.js?v=20261230fix89",
+          "./standalone-grants.js?v=20261230fix89",
           "./standalone-leaderboard.js?v=20261224cloud18",
           "./standalone-trade.js?v=20261224cloud18",
           "./standalone-daily.js?v=20261224cloud18"
@@ -188,8 +188,8 @@
       })();
     </script>
     <script type="module" src="./standalone-phone.js"></script>
-    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20261228fix88"></script>
-    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20261228fix88">
+    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20261230fix89"></script>
+    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20261230fix89">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
     <link rel="modulepreload" crossorigin href="./build/TextStyle-CK9MK7vO.js">
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
@@ -218,8 +218,8 @@
     <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-full-transport.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js?v=20261228fix88" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js?v=20261228fix88" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js?v=20261230fix89" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js?v=20261230fix89" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/builtins.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/gear.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
@@ -227,10 +227,10 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
-    <link rel="modulepreload" href="./save-slots.js?v=20261228fix88" />
-    <link rel="modulepreload" href="./save-storage.js?v=20261228fix88" />
-    <link rel="modulepreload" href="./save-transfer.js?v=20261228fix88" />
-    <link rel="modulepreload" href="./save-status.js?v=20261228fix88" />
+    <link rel="modulepreload" href="./save-slots.js?v=20261230fix89" />
+    <link rel="modulepreload" href="./save-storage.js?v=20261230fix89" />
+    <link rel="modulepreload" href="./save-transfer.js?v=20261230fix89" />
+    <link rel="modulepreload" href="./save-status.js?v=20261230fix89" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-abyss-lake.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
@@ -241,6 +241,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-entry.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-pace.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
@@ -254,7 +255,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-collision.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-content.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel-protocol.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-falcon.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-flow-field.js" />
@@ -274,6 +274,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-labyrinth.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-map-assets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-mirror-image.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-nameless-abbey.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-news.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-orc-village.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-parade.js" />
@@ -321,9 +322,10 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-af0de1b5169b8314.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-0beacca225b66292.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-770663f267308571.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-c72180435a9cf6e7.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-d5c49c4e197a1e41.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-7c65dc17dc790a0f.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-ea461d91ef5ebf80.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -1346,5 +1348,5 @@
     <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant">PVP 開場配置</button></div>
 
     <!--/email_off-->
-  <div id="ro-fix88-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix88</div><script>window.__roFix="20261228fix88";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
+  <div id="ro-fix89-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix89</div><script>window.__roFix="20261230fix89";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
 </html>

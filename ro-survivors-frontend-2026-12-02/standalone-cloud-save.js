@@ -172,7 +172,7 @@ function syncDiag(src, cloudHash, cloudSave) {
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
     const b = document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix88 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    if (b) b.textContent = `fix89 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {

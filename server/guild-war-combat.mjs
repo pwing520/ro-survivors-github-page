@@ -9,6 +9,7 @@ import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-f
 import {battleSpeed} from "./walking.mjs";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import {BOWLING_COLLISION,CHAIN_CRUSH_FINISHER,skillDamageFactor} from "../ro-survivors-frontend-2026-12-02/standalone-skill-damage.js";
+import {abbeyDamageFactor,controlTime} from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const basic=p=>WAR_WEAPONS[p.build.gear.weapon].attack;
@@ -209,6 +210,8 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   if(p.hp<p.mhp*.4)scale*=1+(s.lowHpDamage??0);
   if(a.radius)scale*=1+(s.areaSkillDmg??0);
   scale*=wizardFireFactor(s,id);
+  // Players and the orc raiders are Demi-Human.
+  scale*=abbeyDamageFactor(s,{skill:id,magic:a.school==="magic",human:target.id>0||!!target.kind?.startsWith("orc_")});
   if(target.elite||target.guardianGuild)scale*=1+(s.bossEliteMult??0);
   if(target.guardianGuild)scale*=1+((a.school==="magic"?s.magicBossDamage:s.physicalBossDamage)??0);
   if(a.school==="ranged")scale*=1+(s.xmasRangedPhysicalDamage??0);
@@ -247,7 +250,7 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
   }
   function monsterKill(p){
     const {s}=stats.get(p);
-    heal(p,35*(1+(s.potionMult??0)),"monster");
+    heal(p,35*(1+(s.potionMult??0))+(s.killHeal??0),"monster");
     if(s.xmasCookieHeal){
       p.cookieKills=((p.cookieKills??0)+1)%25;
       if(!p.cookieKills)heal(p,p.mhp*s.xmasCookieHeal,"cookie");
@@ -383,7 +386,10 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       }
       case "auto_guard":apply(12,{autoguard:.25+(s.guardCap??0)});break;
       case "mirror_image":apply(8,{charges:3});break;
-      case "safety_wall":apply(6,{charges:3+(s.wallHits??0)});break;
+      case "safety_wall":
+        // Recasting refreshes the pool. Keep a finite deadline for saved battles.
+        p.effects[id]={from:at,until:Number.MAX_SAFE_INTEGER,charges:3+(s.wallHits??0)};
+        break;
       case "kaupe":apply(10,{charges:3+(s.kaupeCharges??0)});break;
       case "hindsight":apply(10,{hindsight:1});break;
       case "detecting":apply(6,{damage:s.detectDamage??0,crit:s.detectCrit??0});break;
@@ -493,8 +499,9 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       const ms=q.guardianGuild?0:Math.max(otherControl?1000:0,stun);
       const slow=["decrease_agi","coldbolt","storm_gust","advanced_gravity","advanced_fog"].includes(effect)?1:0;
       if(ms||slow){
-        if(ms)q.stunnedUntil=Math.max(q.stunnedUntil??0,at+ms);
-        record("control",{to:q.id,stun:ms/1000,slow});
+        const resisted=time=>q.id>0?controlTime(stats.get(q).s,time):time;
+        if(ms)q.stunnedUntil=Math.max(q.stunnedUntil??0,at+resisted(ms));
+        record("control",{to:q.id,stun:resisted(ms/1000),slow:resisted(slow)});
       }
     }
   }
