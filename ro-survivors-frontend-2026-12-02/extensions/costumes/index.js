@@ -16,8 +16,8 @@ const wardrobe = () => load("wardrobe", async () => {
   return module;
 });
 
-// Tucked away in the bottom left corner of the south gate: there is no sign, players find her.
-const DESIGNER = { id: "costume-designer", sheet: "npc_lady2", map: "prt_fild08", x: 134, y: 110 };
+// Beside the stylist in the south-gate plaza (stylist cell ~158.5,39), name label visible.
+const DESIGNER = { id: "costume-designer", sheet: "npc_lady2", map: "prt_fild08", x: 155, y: 39, dir: 6 };
 const designerName = say => say("Diseñadora de trajes", "Costume Designer", "時裝設計師", "Estilista de trajes", "衣装デザイナー");
 
 export const costumes = {
@@ -34,8 +34,8 @@ export const costumes = {
   hooks: {
     async town({ map, say, addNpc, openStylist }) {
       if (map !== DESIGNER.map) return;
-      const { id, sheet, x, y } = DESIGNER, name = designerName(say);
-      await addNpc({ id, sheet, name, x, y,
+      const { id, sheet, x, y, dir } = DESIGNER, name = designerName(say);
+      await addNpc({ id, sheet, name, x, y, dir,
         action: say("Hablar con la diseñadora", "Talk to the designer", "和時裝設計師說話", "Falar com a estilista", "デザイナーと話す"),
         open() {
           Promise.all([wardrobe(), catalog()]).then(() => openStylist(id, name))
