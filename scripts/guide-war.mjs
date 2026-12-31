@@ -18,7 +18,7 @@ export async function warDocs({ names, cardLines }) {
   const eliteEvery = number(/elite=id%(\d+)===0/), chest = number(/chest=target\.elite\|\|random\(\)<([\d.]+)/), food = number(/food=target\.elite\|\|random\(\)<([\d.]+)/), levelHeal = number(/heal\(q,q\.mhp\*([\d.]+)\*added/), deityLevel = number(/round\.level\+p\.bonus<(\d+)\|\|deity/);
 
   function seat(id, guild, job, x = 0) {
-    const build = rules.freshBuild(job), stats = rules.warStats(job, build);
+    const build = rules.freshBuild(job, { level: 60, stats: rules.warBaseStats(30) }), stats = rules.warStats(job, build);
     const p = { id, guild, look: { job }, build, skills: [], stats, mhp: stats.mhp, hp: stats.mhp, picks: [], rollSeed: 1, ready: true, x, y: 0, fields: {} };
     prepareCombat(p, 0, true);
     return p;
@@ -68,11 +68,15 @@ export async function warDocs({ names, cardLines }) {
   const base = { section: "war", entry: "攻守交替", path: ["公會戰", "戰場規則"] }, kit = { section: "war", entry: "天賦與制式裝備", path: ["公會戰", "出戰設定"] };
   const jobs = Object.entries(WAR_JOBS).filter(([id]) => names.jobs[id]), monster = id => names.monsters[id], docs = [
     { ...base, id: "war:hits", words: ["公會戰:"], title: "公會戰的傷害、復活與進場保護", text: ["以下為預設值，管理員可能調整。",
-      "暈眩期間無法移動、普攻或施放技能。每點總 VIT 縮短 1% 暈眩時間，100 點免疫。公會戰基礎 VIT 為 30，受到大地之擊的 1.3 秒暈眩時會縮短為 0.91 秒。",
+      "暈眩期間無法移動、普攻或施放技能。每點總 VIT 縮短 1% 暈眩時間，100 點免疫。例如總 VIT 為 30 時，受到大地之擊的 1.3 秒暈眩時會縮短為 0.91 秒。",
       `玩家打玩家只算 ${defaults.pvp}% 傷害。同一名對手對你一次最多造成 ${defaults.pvpBurst} 傷害，額度每秒恢復 ${defaults.pvpRefill}，所以被多人集火才會快速倒下。`,
       `對華麗金屬與魔物，每名玩家對每個目標一次最多 ${many(maxHit)} 傷害，額度每秒恢復 ${many(refill)}。金屬基礎 HP ${many(defaults.hp)}，單人全力攻擊至少要 ${Math.ceil((defaults.hp - maxHit) / refill)} 秒，人越多越快。`,
       `金屬連續 ${defaults.regenDelay} 秒沒受傷後，每 ${defaults.regenInterval} 秒回復 ${defaults.regenPercent}%。被攻佔後 ${rules.WAR_RESTART_MS / 1000} 秒重開，金屬有 ${defaults.protection} 秒保護。`,
       `陣亡後第一次 ${defaults.respawn} 秒復活，每次多 ${defaults.respawnStep} 秒，最多 ${defaults.respawnMax} 秒。華麗金屬被擊破時，所有人的陣亡次數歸零，當下的復活倒數也會取消。擊破後再陣亡會計入新一輪。有守方時，守方比攻方早 ${rules.DEFENDER_PRIORITY_MS / 1000} 秒進場。`].join("\n") },
+    { ...base, id: "war:lock", words: ["公會戰:"], title: "公會戰鎖定目標", text: ["點擊敵方玩家或華麗金屬即可鎖定，技能優先攻擊鎖定的目標，一次只能鎖一個。魔物不能鎖定。",
+      "按 Tab 由近到遠切換畫面內的敵方玩家。「鎖定金屬」按鈕會鎖定金屬並走過去。",
+      "鎖定的玩家超出技能射程時，技能改打附近的敵人，鎖定保留。鎖定金屬時，打不到金屬的攻擊技能會先不放，普攻、補血和增益照常。",
+      "對方陣亡或離場就解除鎖定，由卡片或凱易哲當場復活則繼續鎖定。"].join("\n") },
     { ...base, id: "war:scores", words: ["公會戰:"], title: "公會戰的得分與勝負", text: ["目標是擊破中央的華麗金屬並守到結束。以下為預設值。", `每次攻佔 1 分；原城主開場 ${defaults.opening} 分；結束時的守方加 ${defaults.hold} 分。`,
       "總分最高的公會成為城主。同分時依序比原城主、擊殺數、誰先達成。", "守方不能攻擊自己佔領的金屬，要靠擋下攻方拿到守城加分。"].join("\n") },
     { ...base, entry: "戰場等級與補箱", id: "war:growth", words: ["公會戰:"], title: "公會戰場內的魔物、升級與寶箱", text: [
@@ -86,7 +90,7 @@ export async function warDocs({ names, cardLines }) {
       "公會技能要先由會長研發，並由會長或有「施放公會技能」權限的會員在場內施放。每招每場全會共用一次。",
       "緊急呼叫：立即復活場內所有陣亡會員。",
       "「研發魔物」尚未開放。"].join("\n") },
-    { ...kit, id: "war:bodies", words: ["公會戰:", "公會戰職業:"], title: "公會戰各職業的體質與移動速度", text: ["使用預設制式裝備、沒有天賦與卡片時：",
+    { ...kit, id: "war:bodies", words: ["公會戰:", "公會戰職業:"], title: "公會戰各職業的體質與移動速度", text: ["素質點數依出戰角色等級計算，預設帶入角色的六圍。可以重新分配並存入五格紀錄，不影響原角色。以下以六圍各 30、使用預設制式裝備且沒有天賦與卡片為例。",
       ...[...Map.groupBy(jobs, ([id]) => { const p = seat(1, 1, id); return `最大 HP ${many(p.mhp)}、移動每秒 ${cells(walkPace(p))}、職業護甲 ${classes[id].armor}`; })].map(([line, rows]) => `${rows.map(([id]) => names.jobs[id]).join("、")}：${line}`)].join("\n") },
   ];
   for (const [id, job] of jobs) {

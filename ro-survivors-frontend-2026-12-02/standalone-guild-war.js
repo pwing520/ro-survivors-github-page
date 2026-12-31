@@ -3,7 +3,7 @@ import {uiText} from "./standalone-ui-text.js";
 import { warRanking } from "./standalone-guild-war-ranking.js";
 import { mountWarHistory } from "./standalone-guild-war-history.js";
 import {partyServerURL} from "./standalone-party-client.js";
-import {WAR_JOBS,WAR_CARDS,STANDARD,WAR_STAGE,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEAPONS,WAR_PROTOCOL,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,METAL_REGEN,METAL_PROTECTION_MS,freshBuild,warBuild,warStats,
+import {WAR_ATTRIBUTES,warBudget,warSpent,warBaseStats,characterAllocation,WAR_JOBS,WAR_CARDS,STANDARD,WAR_STAGE,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEAPONS,WAR_PROTOCOL,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,METAL_REGEN,METAL_PROTECTION_MS,freshBuild,warBuild,warStats,
   SLOTS,warAppearance,gearOptions,warSlots,warCards,cardType,cardList,cardCapacity,warSkillSelection,equipWeapon,equipOffhand,validWarTalents,guaranteedChests,chestLimit} from "./standalone-guild-war-rules.js";
 import {mountNativeWar,metalWaitText} from "./standalone-guild-war-view.js";
 import {warLoadout,WAR_RECORD_SLOTS} from "./standalone-guild-war-loadout.js";
@@ -30,8 +30,9 @@ const statusText={
   cancelled:"管理員已取消本場，不計分，城主維持不變。",
   upgrade:"前端與戰鬥服務版本不同，請重新整理或等候伺服器更新。",
   membership:"會籍已變更，請重新確認。",unavailable:"戰鬥服務暫時無法驗證會籍。",
-  build:"請確認職業天賦、技能、裝備與插槽。", ended:"上一場已結束，請重新開啟公會戰。",
+  build:"請確認素質、職業天賦、技能、裝備與插槽。", ended:"上一場已結束，請重新開啟公會戰。",
   switched:"本場已代表另一公會參戰。",replaced:"已在其他視窗出戰。",
+  locked:"請先離開原戰場，再以新配置進場。",
   restarting:"華麗金屬已被擊破，請等倒數結束再進場。",
   defender_priority:"守方優先進場，請等進場倒數結束。",
   restarted:"華麗金屬已被擊破，戰場已重開，請重新進場。",
@@ -87,20 +88,23 @@ const respawnWaits=new Map();
 // A player can hold just one 15-second pass. Only prepare the opaque token,
 // never a permission decision: redemption checks the current role and lease.
 // The second pass doubles as the usual 20-second membership renewal.
-export function warPasses({ticket,send,failed,pending},skills){
-  const renewAfter=20000,maxAge=11000; // keep 4s for transit and redemption
+// A server that sends renewAfter keeps a fighter through failed renewals, so
+// just try again. Older ones let go 35 seconds after the last good one.
+export function warPasses({ticket,send,failed,pending,renewAfter},skills){
+  const often=20000,retryAfter=15000,maxAge=11000; // keep 4s for transit and redemption
+  const lenient=renewAfter>often;
   let reserve,refresh,renew,closed=false,phase="idle",skill;
   function prepare(){
     if(reserve?.loading)return;
     const pass=reserve={at:Date.now(),loading:true};
     pass.value=ticket().catch(()=>null).finally(()=>{pass.loading=false;});
   }
-  function schedule(){
+  function schedule(retry=false){
     if(skills?.recall){
       prepare();
-      refresh=setTimeout(prepare,renewAfter/2);
+      refresh=setTimeout(prepare,often/2);
     }
-    renew=setTimeout(dispatch,renewAfter);
+    renew=setTimeout(dispatch,retry?retryAfter:lenient&&!skills?.recall?renewAfter:often);
   }
   async function dispatch(){
     clearTimeout(renew);clearTimeout(refresh);
@@ -118,7 +122,13 @@ export function warPasses({ticket,send,failed,pending},skills){
       // A click while the renewal is still fetching can use that same pass.
       phase=skill?"skill":"renew";
       send({t:phase,token,skill});
-    }catch{if(!closed)failed("unavailable");}
+    }catch{
+      if(closed)return;
+      if(!lenient)return failed("unavailable");
+      phase="idle";
+      if(skill){pending(null);skill=undefined;failed("skill");}
+      schedule(true);
+    }
   }
   schedule();
   return {
@@ -138,7 +148,7 @@ export function warPasses({ticket,send,failed,pending},skills){
       phase="idle";
       if(skill)pending(null);
       skill=undefined;
-      schedule();
+      schedule(packet.retry);
     },
     close(){
       closed=true;
@@ -162,19 +172,24 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
   const close=()=>scene?void leave("close"):root.close();
   get(".ro-title button").onclick=close;
   document.body.append(root);
-  const memory=warLoadout(member,job,undefined,gender),saved=memory.read();
+  const source=characterAllocation(current);
+  const memory=warLoadout(member,job,undefined,gender,current),saved=memory.read();
   const advancedJob=def.advancements?.[gender]===current?.advancedJob?current?.advancedJob:undefined;
   let admission=null,entryConfig;
-  let build=saved?.build??freshBuild(job),page="talents",endpoint,round,arena,socket,retry,timeout,entryEpoch,disposed=false;
+  let build=saved?.build??freshBuild(job,current),page="stats",endpoint,round,arena,socket,retry,timeout,entryEpoch,disposed=false;
   // Keep the last visit's kit editable for the rest of this round. A new
   // round or a change of advancement starts from the character's own tree.
   let enteredStart=build.advancedJob===advancedJob?saved?.start:null;
   build.advancedJob=advancedJob;
+  // The arena sends a frame every 100 ms, so silence means the connection is
+  // gone, long before the browser reports it as closed.
+  const staleMs=5000,rejoinMs=60000;
+  let watch,heardAt=0,lostAt=0;
   let connecting=false,retries=0,pendingStatus,validUntil=0,scene,returning=false;
   let treeJob=job,branch=build.spec??0,closeTalents,cards,refreshCardOptions,serverCards=legacyCards;
   const supported=id=>serverCards.has(id);
   const selection=()=>warSkillSelection(job,build,gender);
-  const readyPage=()=>enteredStart!=null||!selection().needsConfirmation?"summary":"talents";
+  const readyPage=()=>enteredStart!=null||!selection().needsConfirmation?"summary":"stats";
   const remember=()=>memory.save(build,enteredStart);
   const preview=()=>native.preview(profile,{...build,weaponId:WAR_WEAPONS[build.gear.weapon].id});
   const characterTree=readCharacterTalents();
@@ -376,19 +391,22 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     content.replaceChildren();content.scrollTop=0;
     nav.replaceChildren();tools.replaceChildren(status);
     notify("");
-    const pages={talents:uiText("① 職業天賦"),skills:uiText("② 出戰技能"),gear:uiText("③ 制式裝備"),cards:uiText("④ 選擇卡片"),records:uiText("紀錄"),score:uiText("戰況")};
+    const pages={stats:uiText("① 素質配點"),talents:uiText("② 職業天賦"),skills:uiText("③ 出戰技能"),gear:uiText("④ 制式裝備"),cards:uiText("⑤ 選擇卡片"),records:uiText("紀錄"),score:uiText("戰況")};
+    const short={stats:uiText("素質"),talents:uiText("天賦"),skills:uiText("技能"),gear:uiText("裝備"),cards:uiText("卡片")};
     for(const [key,title] of Object.entries(pages)){
       const b=button(title,()=>step(key),page===key);
-      if(title.includes(" ")){
-        const [number,label]=title.split(" ");
+      if(short[key]){
         b.setAttribute("aria-label",title);
-        b.replaceChildren(text("span",number+" ","war-step-number"),label);
+        b.replaceChildren(text("span",title,"war-step-full"),text("span",short[key],"war-step-short"));
       }
       b.dataset.warTab=key;
       b.setAttribute("aria-pressed",String(key===page));
       nav.append(b);
     }
-    if(page==="talents"){
+    if(page==="stats"){
+      renderStats();
+      tools.append(button(uiText("職業天賦"),()=>step("talents"),true));
+    }else if(page==="talents"){
       renderTalents();
       tools.append(button(uiText("選擇技能"),()=>step("skills"),true));
     }else if(page==="skills"){
@@ -507,6 +525,38 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     dialog.showModal();
     buttons.lastElementChild.focus();
   }
+  function renderStats(){
+    // Use the translated character tab, but never its live nodes or save handlers.
+    const tab=document.querySelector("#cp-tab-stats").cloneNode(true);
+    tab.className="war-stats";
+    for(const node of [tab,...tab.querySelectorAll("[id]")])node.id=node.id.replace(/^cp-/,"war-");
+    const hero=preview(),reset=tab.querySelector("#war-stat-reset");
+    const restore=button(uiText("帶入角色素質"),()=>replace(source.stats));
+    reset.before(restore);
+    content.append(tab);
+    const panel=native.createStatPanel({
+      tab,read:()=>hero,calculate:()=>native.statPreview(hero,battleKit()),
+      onChange:update,
+    });
+    function render(direction){
+      panel.render(direction);
+      const used=warSpent(build.stats),total=warBudget(build.level);
+      reset.disabled=used===0;
+      restore.disabled=WAR_ATTRIBUTES.every(k=>build.stats[k]===source.stats[k]);
+      notify([uiText("角色 Lv.{0}",build.level),uiText("剩餘 {0} 點",total-used),uiText("已用 {0} / {1}",used,total)].join(" · "));
+    }
+    function update(direction){
+      build.stats={...hero.stats};
+      remember();
+      render(direction);
+    }
+    function replace(stats){
+      hero.stats={...stats};
+      update();
+    }
+    reset.onclick=()=>confirm(reset.textContent,native.statResetPrompt,uiText("重置"),()=>replace(warBaseStats()));
+    render();
+  }
   function renderTalents(){
     // The character tab supplies the translated instructions, reset controls
     // and responsive tree layout. Only this copy can change the war draft.
@@ -602,8 +652,9 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       return [weaponName(kit),uiText("天賦 {0} 點",points),
         uiText("技能 {0}/{1}",warSkillSelection(job,kit,gender).equipped.length,def.limit),uiText("卡片 {0}/{1}",warCards(kit).length,cardCapacity(warSlots(kit.gear)))].join(" · ");
     };
+    const statLine=kit=>WAR_ATTRIBUTES.map(k=>k.toUpperCase()+" "+kit.stats[k]).join(" · ");
     const currentKit=text("div",null,"war-current-kit");
-    currentKit.append(text("b",uiText("目前配置")),text("span",describe(build)));
+    currentKit.append(text("b",uiText("目前配置")),text("span",describe(build)),text("span",statLine(build),"war-record-stats"));
     content.append(currentKit,list);
     tools.append(button(uiText("返回準備"),()=>step(readyPage()),true));
     const hint=uiText("紀錄只存於此瀏覽器，每個職業各有 {0} 格。",WAR_RECORD_SLOTS);
@@ -625,11 +676,15 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       const info=text("div",null,"war-record-info"),actions=text("div",null,"war-record-actions");
       if(entry?.build){
         const stamp=new Date(entry.at).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
-        info.append(text("b",entry.name),text("time",stamp),text("small",describe(entry.build)));
+        info.append(text("b",entry.name),text("time",stamp),text("small",describe(entry.build)),text("small",statLine(entry.build),"war-record-stats"));
         const load=button(uiText("載入"),()=>edit("load"),true);
         if(entry.build.advancedJob&&entry.build.advancedJob!==advancedJob){
           load.disabled=true;
           info.append(text("span",uiText("需對應的進階二轉或覺醒職業")));
+        }
+        if(entry.overBudget){
+          load.disabled=true;
+          info.append(text("span",uiText("素質點數不足，還差 {0} 點。",warSpent(entry.build.stats)-warBudget(build.level)),"war-shortfall"));
         }
         actions.append(load);
       }else{
@@ -768,6 +823,8 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       summary.append(text("h3",label),row);
     }
     const slots=warSlots(build.gear);
+    group(uiText("素質配點 · Lv.{0} · 剩餘 {1} 點",build.level,warBudget(build.level)-warSpent(build.stats)),
+      WAR_ATTRIBUTES.map(k=>({name:k.toUpperCase()+" "+build.stats[k]})));
     group(uiText("職業天賦"),native.trees.lineage(job).map(id=>({
       name:uiText("{0} {1} 點",native.jobName(id,gender),native.trees.spent(build.talents,id)),
     })));
@@ -1004,10 +1061,31 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     return next;
   }
   function stop(disconnected=false){
-    clearTimeout(timeout);clearTimeout(retry);socket?.passes?.close();
-    const old=socket;socket=null;old?.close(1000);
+    clearTimeout(timeout);clearTimeout(retry);clearInterval(watch);socket?.passes?.close();
+    // A clean close gives up the seat, which a lost player is about to reuse.
+    const old=socket;socket=null;old?.close(disconnected?4000:1000);
     if(!disconnected){leaveBattle(endpoint,admission?.entry);admission=null;}
     connecting=false;tools.inert=nav.inert=content.inert=false;
+  }
+  // Keep the scene and try again until the server gives the seat away.
+  function lost(keepSeat=true){
+    stop(keepSeat);
+    if(victory){arena?.suspend();return recoverCapture();}
+    lostAt||=performance.now();
+    if(!arena||performance.now()-lostAt>rejoinMs)return fail(uiText("戰場連線中斷，請重新加入。"));
+    arena.suspend();
+    report(uiText("連線中斷，正在重新加入…"));
+    if(wait){lostAt=0;return resumeAfterDeath();}
+    retry=setTimeout(()=>connect(true),Math.min(5000,1200*++retries));
+  }
+  function watchConnection(ws){
+    let checked=heardAt=performance.now();
+    watch=setInterval(()=>{
+      const at=performance.now(),late=at-checked>2500;
+      checked=at;
+      // After sleep or a long stall, let the packets already received in first.
+      if(ws===socket&&!late&&at-heardAt>=staleMs)lost();
+    },1000);
   }
   function report(message){
     if(arena)arena.notify(message);
@@ -1040,26 +1118,33 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     else{header();step(readyPage());if(detail)notify(detail);}
   }
   function fail(reason){void leave("error",reason);}
-  function launch(packet) {
-    if(scene){
-      arena?.reconnect(packet);
-      return;
-    }
+  function battleKit(){
     const stats=warStats(job,build);
     // Only issued pieces are applied here. Monster cards are applied
     // once using the game's own card definitions in the native loadout.
+    // Keep the same pre-skill ATK as the server. Both sides add the native
+    // melee/ranged attribute bonuses after applying this initial attack.
     const issued=warStats(job,{...build,cards:[],offhandCards:[],accessory2Cards:[]});
     const {equipped,fixed}=selection();
-    const kit={...build,equippedCards:warCards(build),equipped,fixed,stage:WAR_STAGE,pool:[...Object.keys(WAR_MONSTERS),...Object.keys(WAR_GUARDIANS)],
+    return {...build,equippedCards:warCards(build),equipped,fixed,stage:WAR_STAGE,pool:[...Object.keys(WAR_MONSTERS),...Object.keys(WAR_GUARDIANS)],
       mhp:stats.mhp,weaponId:WAR_WEAPONS[build.gear.weapon].id,
       applyEquipment(s){
         s.atk+=issued.attack;s.matk+=100+(issued.matk??0);s.def+=issued.def;
         s.damageMult+=issued.damageMult??0;
         s.armor+=issued.armor??0;s.damageReduction+=issued.damageReduction??0;
-        s.speedMult+=issued.speedMult??0;s.haste+=issued.haste-1;
+        s.speedMult+=issued.speedMult??0;
+        // The character already supplies AGI haste, as in the combat service.
+        s.haste+=issued.haste-1-.01*issued.agi;
         s.critChance+=issued.critChance??0;s.areaMult+=issued.areaMult??0;
         s.flee+=issued.flee??0;s.regen+=issued.regen??0;
       }};
+  }
+  function launch(packet) {
+    if(scene){
+      arena?.reconnect(packet);
+      return;
+    }
+    const kit=battleKit();
     const quit=()=>void leave("close");
     const send=msg=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(msg));};
     let roster,frame;
@@ -1095,7 +1180,13 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
   async function recoverCapture(){
     const next=await loadStatus(true);
     if(disposed||returning||!scene)return;
-    if(!next)return fail(labels.unavailable);
+    if(!next){
+      lostAt||=performance.now();
+      if(performance.now()-lostAt>rejoinMs)return fail(labels.unavailable);
+      retry=setTimeout(recoverCapture,1000);
+      return;
+    }
+    lostAt=0;
     if(next.cancelledStart===scene.start)return fail(labels.cancelled);
     if(next.start!==scene.start)return leave("finish",next.previous);
     if(!next.restartAt)return restarted(next);
@@ -1130,6 +1221,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       if(!rejoin&&JSON.stringify(party)!==JSON.stringify(getParty()))return fail(labels.party);
       if(rejoin&&state?.cancelledStart===start)return fail(labels.cancelled);
       if(state?.open===false)return fail(closedText(state));
+      if(!state&&rejoin&&status.textContent!==labels.upgrade)return lost();
       if(!state || state.paused)return fail(status.textContent===labels.upgrade?labels.upgrade:uiText("公會戰服務尚未開放或暫停中。"));
       if(start!==undefined&&state.start!==start)return leave("finish",state.previous);
       if(state.restartAt)return rejoin?recoverCapture():fail(labels.restarting);
@@ -1153,13 +1245,14 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       url.pathname+="/socket";
       const ws=socket=new WebSocket(url);
       const guildArt=new Map();
-      timeout=setTimeout(()=>{if(ws===socket)ws.close();},9000);
+      timeout=setTimeout(()=>{if(ws===socket)lost();},9000);
       const display={name:profile.name,look:warAppearance(job,profile.look,build.gear)};
       const join=token=>ws.send(JSON.stringify({t:"join",v:WAR_PROTOCOL,start:round.start,entry:admission?.entry,token,profile:display,build,
         reconnect:rejoin,...rejoin?{epoch:entryEpoch}:{}}));
       ws.onopen=()=>grouped?ws.send(JSON.stringify({t:"party",v:WAR_PROTOCOL,start:round.start,entry:admission?.entry,party})):join(pass);
       ws.onmessage=async event=>{
         if(disposed||socket!==ws)return;
+        heardAt=performance.now();
         const packet=JSON.parse(event.data);
         // While the map loads only the last roster is kept. Resolve compact
         // rosters here so a preceding crest update or removal isn't lost.
@@ -1193,6 +1286,8 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
           return;
         }
         if(packet.t==="error"){
+          // The seat or the membership check ran out while the network was down.
+          if(arena&&(["expired","unavailable"].includes(packet.error)||rejoin&&packet.error==="battle_expired"))return lost(false);
           if(packet.error?.startsWith("battle_"))return fail(battleMessage(packet.error));
           if(packet.error==="respawning"&&packet.retryAfterMs>0){
             rememberWait(packet.retryAfterMs,packet.epoch,grouped);
@@ -1204,7 +1299,6 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
             if(scene){stop();return recoverCapture();}
             void loadStatus(true);
           }
-          if(packet.error==="locked")return fail(packet.job===job?uiText("請先離開原戰場，再以新配置進場。"):uiText("請換回本場原職業。"));
           return fail(labels[packet.error]??uiText("無法加入公會戰。"));
         }
         if(packet.t==="cancelled"){
@@ -1219,7 +1313,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
         if(packet.t==="welcome"){
           clearTimeout(timeout);
           rememberWait(0);
-          connecting=false;retries=0;enteredStart=packet.start;entryEpoch=packet.epoch;
+          connecting=false;retries=lostAt=0;enteredStart=packet.start;entryEpoch=packet.epoch;
           remember();
           // Older v2 battle nodes omit the cosmetic layers in their welcome.
           if(!packet.profile.look.equip)packet.profile.look=display.look;
@@ -1230,9 +1324,12 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
           ws.passes=warPasses({
             ticket:requestPass,
             send:message=>ws.send(JSON.stringify(message)),
-            failed:reason=>reason==="membership"?fail(labels.membership):ws.close(),
+            failed:reason=>reason==="membership"?fail(labels.membership):
+              reason==="skill"?report(uiText("目前無法施放公會技能。")):ws.close(),
+            renewAfter:packet.renewAfter,
             pending:skill=>arena?.pendingSkill(skill),
           },packet.skills);
+          watchConnection(ws);
         }else if(packet.t==="skills"){
           arena?.receive(packet);
           ws.passes?.receive(packet);
@@ -1240,15 +1337,14 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       };
       ws.onclose=event=>{
         if(disposed||socket!==ws)return;
-        stop(event.code!==1000&&event.code!==1008);
-        if(victory){arena?.suspend();return recoverCapture();}
-        if(!arena||++retries>3)return fail(uiText("戰場連線中斷，請重新加入。"));
-        arena.suspend();
-        report(uiText("連線中斷，正在重新加入…"));
-        if(wait)return resumeAfterDeath();
-        retry=setTimeout(()=>connect(true),1200*retries);
+        lost(event.code!==1000&&event.code!==1008);
       };
-    }catch(error){if(!disposed)fail(error.message?.startsWith("battle_")?battleMessage(error.message):uiText("無法驗證會籍，請重新開啟公會戰。"));}
+    }catch(error){
+      if(disposed||returning)return;
+      const busy=["battle_device","battle_account","battle_failed"].includes(error.message);
+      if(rejoin&&(busy||!error.message?.startsWith("battle_")))return lost();
+      fail(error.message?.startsWith("battle_")?battleMessage(error.message):uiText("無法驗證會籍，請重新開啟公會戰。"));
+    }
   }
   function finish(result){
     settled=true;

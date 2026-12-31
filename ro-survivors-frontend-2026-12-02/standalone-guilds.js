@@ -244,8 +244,9 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     if (error?.code === "PGRST202") return uiText("此伺服器尚未開放公會。");
     return uiText("無法連線至公會服務，請重新整理。");
   }
-  async function rpc(name, args) {
-    const response = await getClient().rpc(name, args);
+  async function rpc(name, args, signal) {
+    const request = getClient().rpc(name, args);
+    const response = await (signal ? request.abortSignal(signal) : request);
     if (response.error) throw response.error;
     return response.data;
   }
@@ -633,18 +634,28 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
       war = openGuildWar({
         profile:{name:character.name,look:game.war.appearance(character)}, guild:guild().name,member,
         getMerit:()=>guild()?.war_merit,
-        native:game.war, emblem, current:{talents:character.talents,spec:character.spec,
+        native:game.war, emblem, current:{id:character.id,level:character.level,stats:character.stats,
+          talents:character.talents,spec:character.spec,
           advancedJob:character.advancedJob,secondarySpec:character.secondarySpec},
         getParty:()=>town?.busy()?null:town?.warParty(),
         takeParty:()=>town?.takeWarParty(),
-        ticket:async()=>member===guild()?.member_id && ready() ? rpc("ro_guild_war_pass") : null,
+        // A stuck request would hold up every later one, and the war with it.
+        // Not being able to ask is no answer either. The war tries again later.
+        ticket:async()=>{
+          if(member!==guild()?.member_id)return null;
+          if(!ready())throw Error("offline");
+          return rpc("ro_guild_war_pass",undefined,AbortSignal.timeout(8000));
+        },
         suspend:()=>dialog.close(),
         resume:()=>{
           if(member!==guild()?.member_id||!ready())return false;
           open();
           return true;
         },
-        onClose:()=>{war=undefined;}
+        onClose:()=>{
+          war=undefined;
+          if(data&&!ready())reset({keepTownBadge:true});
+        }
       });
     } catch { message(uiText("無法載入公會戰，請稍後再試。"),true); }
     finally { openingWar=false; }
@@ -1326,7 +1337,10 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
       }
     },
     reset, receive, receiveWhisper, badge, publicEmblem, canReceiveInvites,
-    leaseChanged() {
+    // A battle has its own connection and membership checks. It outlasts an
+    // account service that does not answer, but not another device taking over.
+    leaseChanged(unconfirmed=false) {
+      if (!ready() && unconfirmed && war?.inBattle) return;
       if (!ready()) reset({keepTownBadge:true});
       else { message(); void load(true); }
     },

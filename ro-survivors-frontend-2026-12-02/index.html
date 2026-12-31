@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
-  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261231fix92","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20261231fix92","./cloud-save-sync.js":"./cloud-save-sync.js?v=20261231fix92","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20261231fix92","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20261231fix92","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20261231fix92","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20261231fix92","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20261231fix92" ,"./save-status.js":"./save-status.js?v=20261231fix92","./save-transfer.js":"./save-transfer.js?v=20261231fix92"}}</script>
+  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270101fix93","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270101fix93","./cloud-save-sync.js":"./cloud-save-sync.js?v=20270101fix93","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix93","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20270101fix93","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix93","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix93","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix93" ,"./save-status.js":"./save-status.js?v=20270101fix93","./save-transfer.js":"./save-transfer.js?v=20270101fix93"}}</script>
     <meta charset="UTF-8" />
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
     <meta name="google" content="notranslate" />
@@ -23,13 +23,13 @@
     <title>RO Survivors⁠​​‌​​‌​​​‌​​‌‌‌‌‌​‌​‌​‌‌‌‌​‌‌‌‌‌⁠ · Free Ragnarok Online–inspired survivors game in your browser</title>
     <!-- vista previa al compartir el enlace (Reddit, Discord, X...): URLs absolutas al dominio final -->
     <meta name="description" content="RO Survivors: a free, unofficial Ragnarok Online–inspired survivors game. Play in your browser, no sign-up: pick a job, survive the hordes and meet other players in Prontera." />
-    <link rel="canonical" href="https://ro-survivors.com/" />
+    <link rel="canonical" href="https://ro.philforge.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RO Survivors" />
-    <meta property="og:url" content="https://ro-survivors.com/" />
+    <meta property="og:url" content="https://ro.philforge.com/" />
     <meta property="og:title" content="RO Survivors" />
     <meta property="og:description" content="A free Ragnarok Online–inspired survivors game in your browser. No sign-up, no ads." />
-    <meta property="og:image" content="https://ro-survivors.com/splash/og.jpg" />
+    <meta property="og:image" content="https://ro.philforge.com/splash/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -38,9 +38,9 @@
       // load after the main game is idle so they never compete with first load.
       (function () { try{localStorage.removeItem("ro-diag-error")}catch(_){} var __normChars=function(){try{var a=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"null");if(!Array.isArray(a)||!a.length)return;var ch=false;a.forEach(function(c){if(c&&typeof c==="object"&&(!c.look||!c.look.gender)){c.look=Object.assign({gender:"m",hair:1,hairColor:0,cloth:0},c.look||{});ch=true;}});if(ch)localStorage.setItem("ro-survivors.characters.v1",JSON.stringify(a));}catch(_){}};__normChars();setInterval(__normChars,1500); var __diagShow=function(){try{var t=localStorage.getItem("ro-diag-error");if(!document.body)return;t=(t||"(no error)")+" | keys="+Object.keys(localStorage).map(function(k){return k+":"+(localStorage.getItem(k)||"").length}).join(",")+" | res="+performance.getEntriesByType("resource").filter(function(r){return r.name.indexOf("/build/")>0}).map(function(r){return r.name.split("/").pop()+":"+Math.round(r.duration)+"/"+(r.transferSize||0)}).join(",");var d=document.getElementById("ro-diag-fixed")||document.createElement("pre");d.id="ro-diag-fixed";d.style.cssText="position:fixed;left:8px;top:48px;z-index:999999;max-width:92vw;max-height:45vh;overflow:auto;background:#111;color:#0f0;padding:10px;font-size:12px;white-space:pre-wrap";var __cs=[];try{__cs=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"[]")}catch(_){}d.textContent="DIAG chars="+(Array.isArray(__cs)?__cs.length:"?")+" look="+(Array.isArray(__cs)?__cs.filter(function(c){return c&&c.look&&c.look.gender}).length:"?")+" | "+t;document.body.appendChild(d);}catch(_){}};if(location.search.indexOf("diag")>=0)setInterval(__diagShow,800);
         ["error","warn"].forEach(function(m){var o=console[m];console[m]=function(){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | CONSOLE "+m+": "+Array.prototype.map.call(arguments,function(a){return String(a&&a.stack||a)}).join(" ").slice(0,500)))}catch(_){}return o.apply(console,arguments);};});window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
-          "./standalone-cloud-save.js?v=20261231fix92",
-          "./standalone-gm.js?v=20261231fix92",
-          "./standalone-grants.js?v=20261231fix92",
+          "./standalone-cloud-save.js?v=20270101fix93",
+          "./standalone-gm.js?v=20270101fix93",
+          "./standalone-grants.js?v=20270101fix93",
           "./standalone-leaderboard.js?v=20261224cloud18",
           "./standalone-trade.js?v=20261224cloud18",
           "./standalone-daily.js?v=20261224cloud18"
@@ -188,8 +188,8 @@
       })();
     </script>
     <script type="module" src="./standalone-phone.js"></script>
-    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20261231fix92"></script>
-    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20261231fix92">
+    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20270101fix93"></script>
+    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20270101fix93">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
     <link rel="modulepreload" crossorigin href="./build/TextStyle-CK9MK7vO.js">
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
@@ -198,6 +198,8 @@
     <template data-scene-styles>
       <link rel="stylesheet" href="./standalone-wiki.css">
       <link rel="stylesheet" href="./standalone-inventory-skills.css">
+      <link rel="stylesheet" href="./kafra-warehouse.css">
+      <link rel="stylesheet" href="./standalone-card-album.css">
       <link rel="stylesheet" href="./standalone-skill-seals.css">
       <link rel="stylesheet" href="./standalone-skill-test.css">
       <link rel="stylesheet" href="./standalone-tower-defense.css">
@@ -216,21 +218,28 @@
       <link rel="stylesheet" href="./standalone-party.css">
     </template>
     <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
+    <link data-startup-module rel="modulepreload" crossorigin href="./bag-changes.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-checkpoint.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-full-transport.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js?v=20261231fix92" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js?v=20261231fix92" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/builtins.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/gear.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./extensions/new-year/cards.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./extensions/new-year/index.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./extensions/new-year/monsters.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./extensions/new-year/sky.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./extensions/new-year/texts.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/registry.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./kafra-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
-    <link rel="modulepreload" href="./save-slots.js?v=20261231fix92" />
-    <link rel="modulepreload" href="./save-storage.js?v=20261231fix92" />
-    <link rel="modulepreload" href="./save-transfer.js?v=20261231fix92" />
-    <link rel="modulepreload" href="./save-status.js?v=20261231fix92" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-limits.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-status.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-abyss-lake.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
@@ -239,7 +248,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-asset-timeout.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-audio.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-entry.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-pace.js" />
@@ -257,6 +265,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-falcon.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-festivals.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-flow-field.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-friends.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-gear-score.js" />
@@ -282,7 +291,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-combat.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-healing.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-invite.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-loot-feed.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-picker-taps.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-phreeoni.js" />
@@ -296,7 +304,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-player.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-raid-menu.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-animations.js" />
@@ -305,7 +312,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-toggle.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-sphinx.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stage-state.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stealth.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-time-stop.js" />
@@ -322,10 +328,10 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-c72180435a9cf6e7.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-d5c49c4e197a1e41.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-7c65dc17dc790a0f.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-ea461d91ef5ebf80.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-2419f84cf7a7b672.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-3b96f27ddc6bea40.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-0d86eeda729662fb.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-98973beb83a6bace.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -344,7 +350,11 @@
           <div class="hud-exp"><span>EXP</span><div class="bar exp"><div id="exp-fill"></div></div><span id="exp-text">0.0%</span></div>
         </div>
       </div>
-      <div id="buffs"></div>
+      <div id="buffs">
+        <button id="card-cooldowns-toggle" type="button" aria-controls="card-cooldowns" hidden></button>
+        <div id="card-cooldowns"></div>
+        <div id="active-buffs"></div>
+      </div>
       <div id="battle-controls" hidden></div>
       <div id="timer-box">
         <div id="timer">00:00</div>
@@ -727,7 +737,12 @@
           </div>
           <div id="cp-tab-cards" class="tab hidden">
             <div class="browse-layout">
-              <div class="inv-box"><div class="box-title">Cartas</div><div id="cp-card-filters" class="inv-filters"></div><div id="cp-cards" class="item-grid"></div></div>
+              <div class="inv-box">
+                <div id="cp-card-summary"></div>
+                <div id="cp-card-filters" class="inv-filters"></div>
+                <div id="cp-card-tools" class="cg-filters"></div>
+                <div id="cp-cards" class="item-grid"></div>
+              </div>
               <div id="cp-card-detail" class="inv-box browse-detail"></div>
             </div>
           </div>
@@ -805,6 +820,7 @@
           <span class="spacer"></span>
           <button class="ro-btn stg-go hidden" id="stg-skip">Saltar historia</button>
           <button class="ro-btn stg-go hidden" id="stg-story">Historia</button>
+          <button class="ro-btn stg-go hidden" id="stg-festival">Gacha y colección</button>
           <button class="ro-btn primary stg-go" id="stg-go" aria-keyshortcuts="Space">Partir</button>
         </div>
       </div>
@@ -911,6 +927,7 @@
       </div>
     </div>
 
+    <dialog id="kafra-warehouse" aria-labelledby="kw-title"></dialog>
     <div id="presets" class="overlay hidden">
       <div class="ro-window chronicle-window">
         <div class="ro-title">Kafra de presets</div>
@@ -920,6 +937,7 @@
         </div>
         <div class="btn-row pad">
           <span class="spacer"></span>
+          <button class="ro-btn primary" id="ps-warehouse" hidden></button>
           <button class="ro-btn" id="ps-close">Cerrar</button>
         </div>
       </div>
@@ -1015,6 +1033,16 @@
     <div id="smith" class="overlay hidden">
       <div class="ro-window smith-window">
         <div class="ro-title">Herrero Hollgrehenn</div>
+        <div id="smith-modes" class="tabs" role="group" hidden>
+          <button type="button" class="tab-btn active" data-mode="refine" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 12-9 9-2-2 9-9m-4-3 5-5 7 7 2-1 2 2-6 6-2-2 1-2-6-6-2 2Z"/></svg>
+            <span></span>
+          </button>
+          <button type="button" class="tab-btn" data-mode="reroll" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5m5 6a9 9 0 0 1-15 5l-3-3m0 5v-5h5"/></svg>
+            <span></span>
+          </button>
+        </div>
         <div class="ro-body smith-body">
           <div class="smith-side">
             <div id="smith-filters" class="inv-filters"></div>
@@ -1114,7 +1142,7 @@
       <div class="sp-logo">
         <div class="sp-logo-name"><span>RO</span><b>Survivors</b></div>
         <small>Un survivors inspirado en Ragnarok Online</small>
-        <div class="sp-tags"><span class="sp-tag">BETA</span><span class="sp-tag light">ro-survivors.com</span></div>
+        <div class="sp-tags"><span class="sp-tag">BETA</span><span class="sp-tag light">ro.philforge.com</span></div>
       </div>
       <div class="ro-window sp-card">
         <div class="ro-title">Geffen te espera</div>
@@ -1345,8 +1373,8 @@
       </div>
     </dialog>
 
-    <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant">PVP 開場配置</button></div>
+    <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant" hidden>PVP 開場配置</button></div>
 
     <!--/email_off-->
-  <div id="ro-fix92-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix92</div><script>window.__roFix="20261231fix92";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
+  <div id="ro-fix93-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix93</div><script>window.__roFix="20270101fix93";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
 </html>

@@ -40,8 +40,8 @@ test("a database at or ahead of this revision lets the release continue",async()
 });
 
 test("an outdated database stops the release and names the files in apply order",async()=>{
-  const [security,rejections]=DATABASE_FILES;
-  const both=/請依序套用 server\/game-security\.sql（.*）、server\/save-rejections\.sql（/;
+  const [security,rejections,deletion]=DATABASE_FILES;
+  const both=/請依序套用 server\/game-security\.sql（.*）、server\/save-rejections\.sql（.*）、server\/account-deletion\.sql（/;
   // Never enabled, and the first file behind: the second must follow the first.
   await assert.rejects(release(async()=>missing()),both);
   await assert.rejects(release(async()=>reply({...expected,[security]:expected[security]-1})),both);
@@ -50,7 +50,8 @@ test("an outdated database stops the release and names the files in apply order"
     assert.doesNotMatch(error.message,/game-security/);
     return true;
   });
-  assert.deepEqual(outdatedFiles(expected,{...expected,[rejections]:0}),[rejections]);
+  assert.deepEqual(outdatedFiles(expected,{...expected,[rejections]:0}),DATABASE_FILES.slice(1));
+  assert.deepEqual(outdatedFiles(expected,{...expected,[deletion]:0}),DATABASE_FILES.slice(2));
 });
 
 test("an unreadable database stops the release without blaming a file",async()=>{
@@ -95,19 +96,23 @@ test("the database reports applied versions to the public key and nothing else",
     for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff"])apply(`${name}.sql`);
     const [security,rejections]=DATABASE_FILES;
     apply(security);
-    assert.deepEqual(outdatedFiles(expected,live()),[rejections]);
+    assert.deepEqual(outdatedFiles(expected,live()),DATABASE_FILES.slice(1));
     apply(rejections);
+    assert.deepEqual(outdatedFiles(expected,live()),DATABASE_FILES.slice(2));
+    for(const file of DATABASE_FILES.slice(2))apply(file);
     assert.deepEqual(live(),expected);
     apply(rejections);
     assert.deepEqual(live(),expected);
     // Applying the first file again undoes part of the second.
     apply(security);
-    assert.deepEqual(outdatedFiles(expected,live()),[rejections]);
+    assert.deepEqual(outdatedFiles(expected,live()),DATABASE_FILES.slice(1));
     apply(rejections);
+    for(const file of DATABASE_FILES.slice(2))apply(file);
     for(const role of ["anon","authenticated"]){
       assert.throws(()=>psql("-c",`set role ${role}; select * from ro_guard.schema_versions`),/permission denied/);
     }
-    for(const file of ["save-rejections.sql","game-security.sql"])psql("-f",`tests/${file}`);
+    for(const file of ["save-rejections","game-security","cloud-warehouse","cloud-bag","cloud-bag-run-sync",
+      "cloud-gear-rollout","cloud-capacity","cloud-full-bag"])psql("-f",`tests/${file}.sql`);
   }finally{
     if(started)run("pg_ctl",["-D",`${folder}/pg`,"-m","fast","stop"]);
     rmSync(folder,{recursive:true,force:true});
