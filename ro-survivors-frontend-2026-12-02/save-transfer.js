@@ -3,9 +3,9 @@ import {maxFileBytes} from "./save-code.js";
 import {saveHistory} from "./save-history.js";
 import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js?v=20261224cloud17";
 
-import {installCloudSave} from "./cloud-save.js?v=20261230fix90";
-import {sameProgress} from "./cloud-save-sync.js?v=20261230fix90";
-import {installSaveStatus} from "./save-status.js?v=20261230fix90";
+import {installCloudSave} from "./cloud-save.js?v=20261231fix92";
+import {sameProgress} from "./cloud-save-sync.js?v=20261231fix92";
+import {installSaveStatus} from "./save-status.js?v=20261231fix92";
 
 const format = "ro-survivors-save";
 const version = 1;
