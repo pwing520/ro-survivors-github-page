@@ -90,6 +90,11 @@ function patchMainBundle(text) {
     /const localFestivalCardRates=Object\.assign\(\[\.01,\.02,\.02\],XMAS_BALL_CARD_RATES,NEW_YEAR_BALL_CARD_RATES\)/g,
     "const localFestivalCardRates=Object.assign([.05,.08,.10],XMAS_BALL_CARD_RATES,NEW_YEAR_BALL_CARD_RATES)",
     "festival gacha card rates");
+  // fix93: 2.17.1 main imports FESTIVALS but not FESTIVAL_SCRIPTS, so pt[newyear] is undefined and sn() crashes on .bosses at load. Register festival scripts into pt.
+  text = replaceOnce(text,/import \{ FESTIVALS,/g,"import{ FESTIVALS, FESTIVAL_SCRIPTS,","festival scripts import");
+  text = replaceOnce(text,/function sn\(a\)\s*\{\s*const e\s*=\s*pt\[a\]/g,"Object.assign(pt,FESTIVAL_SCRIPTS);function sn(a){const e=pt[a]","register festival scripts");
+  // fix93: autoStoreGear definition lost in merge; storeExcess imported unused.
+  text = replaceOnce(text,/function js\(\)\s*\{/g,"function autoStoreGear(stash,characters,released,migrate){const result=storeExcess(kafraStorage,saveKey,stash,wornGear(characters),released,migrate);return !!(result&&result.moved&&result.moved.length);}function js() {","define autoStoreGear");
   // Festival balls random 1-3: seasonBall is the single ball-drop entry
   // point (sR maps each festival boss to ball 0/1/2; the rice-cake/
   // spring-rabbit group still yields one award, now of 1-3). Each runBalls
