@@ -4,7 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createPartyServer} from "../server/party-server.mjs";
 import {defaults,nextSlot,currentSlot,validRules} from "../server/guild-war-settings.mjs";
-import {HOUR,WAR_PROTOCOL,freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {HOUR,WAR_PROTOCOL,freshBuild,warBaseStats} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -15,7 +15,7 @@ import {on,once} from "node:events";
 const owner={id:"home",name:"城主",emblem:1};
 const hero={name:"訪客",look:{job:"swordsman",gender:"m"}};
 const visitor={name:"攻方",guild:"away",seat:"guest",emblem:3};
-const build={...freshBuild("swordsman"),skills:["bash","magnum","sword_dance","shield_bash"]};
+const build={...freshBuild("swordsman",{level:60,stats:warBaseStats(30)}),skills:["bash","magnum","sword_dance","shield_bash"]};
 const read=arena=>arena.manage("operator",{mode:"read"});
 function change(arena,patch,mode="now",due){
   const state=read(arena);
@@ -38,7 +38,7 @@ test("Taipei schedule supports daily, weekend, midnight crossings and anchored r
   assert.equal(nextSlot(weekend,sat+2*HOUR),sat+24*HOUR);
   assert.equal(nextSlot({...defaults,interval:120,startMinute:30},sat),sat+HOUR);
   assert.equal(nextSlot({...defaults,enabled:false},sat),null);
-  for(const patch of [{hp:0},{hp:1.5},{days:0},{regenInterval:0},{pvp:101},{pvpBurst:0},{pvpRefill:1.5},{pvpBurst:undefined},{duration:61},{opening:-1},{respawnMax:3},{extra:true}])
+  for(const patch of [{hp:0},{hp:1.5},{days:0},{regenInterval:0},{pvp:101},{pvp:100.001},{pvp:-.5},{pvp:1.2345},{pvp:Infinity},{pvp:"1.5"},{pvp:null},{pvp:NaN},{pvpBurst:0},{pvpRefill:1.5},{pvpBurst:undefined},{duration:61},{opening:-1},{respawnMax:3},{extra:true}])
     assert.ok(!validRules({...defaults,...patch}));
 });
 test("live edits keep health ratio, build, seat and capture sequence and update future healing",t=>{
@@ -63,7 +63,9 @@ test("the PvP ratio, player cap and refill change during a live battle without t
   let now=HOUR+5000;
   const arena=createLedger({owner,now:()=>now,random:()=>.5});t.after(()=>arena.close());
   const a=arena.join(visitor,hero,build,HOUR);
-  const b=arena.join({name:"第三方",guild:"third",seat:"third",emblem:4},hero,build,HOUR);
+  // Enough HP to survive every blow below.
+  const tank={...build,level:99,stats:{...warBaseStats(1),vit:99}};
+  const b=arena.join({name:"第三方",guild:"third",seat:"third",emblem:4},hero,tank,HOUR);
   for(const p of [a,b])arena.control(p.id,{t:"native",life:1,seq:1});
   now+=2300;
   const hit=(target,amount)=>{
@@ -82,6 +84,32 @@ test("the PvP ratio, player cap and refill change during a live battle without t
   assert.equal(hit(0,50000),3000);
   now+=1000;assert.equal(hit(0,50000),1500);
   assert.equal(arena.status().start,HOUR);
+});
+test("the PvP ratio takes up to three decimals, applies them live and keeps them after a restart",t=>{
+  for(let n=0;n<=100000;n++){
+    // The same number the admin page reads from its input.
+    const pvp=Number((n/1000).toFixed(3));
+    if(!validRules({...defaults,pvp}))assert.fail(String(pvp));
+  }
+  let now=HOUR+5000;
+  const file=journal(t,()=>arena),opts={owner,file,now:()=>now,random:()=>.5};
+  let arena=createLedger(opts);
+  const a=arena.join(visitor,hero,build,HOUR);
+  const b=arena.join({name:"第三方",guild:"third",seat:"third",emblem:4},hero,build,HOUR);
+  for(const p of [a,b])arena.control(p.id,{t:"native",life:1,seq:1});
+  now+=2300;
+  const hit=amount=>{
+    arena.blow(a.id,[[b.id,amount,1]]);
+    return arena.tick().events.filter(e=>e.kind==="hurt").reduce((n,e)=>n+e.amount,0);
+  };
+  assert.equal(read(arena).pvpStep,.001);
+  change(arena,{pvp:1.5});
+  assert.equal(hit(4000),60);
+  change(arena,{pvp:.125});
+  assert.equal(hit(16000),20);
+  arena.close();
+  arena=createLedger(opts);
+  assert.equal(read(arena).rules.pvp,.125);
 });
 test("a slowly refilling player cap is not forgotten after a pause",t=>{
   let now=HOUR+5000;

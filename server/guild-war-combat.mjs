@@ -3,10 +3,11 @@
 import {profiles,modifiers,classes,siegeRankScale,siegeAdvancedScale} from "./guild-war-data.mjs";
 import {applyWeaponCrit,critWithBonus} from "../ro-survivors-frontend-2026-12-02/standalone-stealth.js";
 import {isGuildArtifact,applyGuildAttributes,applyGuildBoots} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
-import {warMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {warMaxHp,expeditionMaxHp,WAR_ACTIONS,WAR_TALENTS,WAR_JOBS,WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {stunMs} from "./pvp-stun.mjs";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 import {battleSpeed} from "./walking.mjs";
+import {SAMURAI_CURSE,iceSpellFactor} from "../ro-survivors-frontend-2026-12-02/extensions/new-year/cards.js";
 import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import {BOWLING_COLLISION,CHAIN_CRUSH_FINISHER,skillDamageFactor} from "../ro-survivors-frontend-2026-12-02/standalone-skill-damage.js";
 import {abbeyDamageFactor,controlTime} from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
@@ -104,7 +105,9 @@ function rebuild(p){
   s.haste=Math.max(0,s.haste-1-.01*(p.stats.agi??0))+agi*(1/.6-1)/99;
   s.doubleChance=(s.doubleChance??0)+dex*.001+luk*.0005;
   s.potion=1+vit*.02+(s.potionMult??0);
-  s.hpScale=(1+(items.hpRatio??0)+(items.flatHp??0)/job.hp)*(1+.02*vit)/(1+.02*(vit-(items.vit??0)));
+  // Chest HP and VIT grow the pool the way they do on an expedition.
+  const start=equipment(p);
+  s.hpScale=(1+(items.hpRatio??0))*expeditionMaxHp({...start,vit:(start.vit??0)+(items.vit??0),maxHp:(start.maxHp??0)+(items.flatHp??0)})/expeditionMaxHp(start);
   stats.set(p,{s,mods,powers,matk,dex,vit,pace});
 }
 // How fast this player really walks, in map pixels per second.
@@ -136,8 +139,24 @@ export function prepareCombat(p,at,changed){
   }
   rebuild(p);
 }
-export function combatProgress(p){
-  return {bonus:p.bonus,personalXP:p.personalXP,training:[...p.training],deity:p.deity,
+// The heals also hit enemies, but nobody casts them for that.
+const HEALS=new Set(["heal","sanctuary","aqua_benedicta","advanced_slim_pitcher"]);
+const attacks=(id,a)=>!a.basic&&(a.type!=="buff"||!!a.stun)&&!HEALS.has(id);
+function skillRange({s},a,m){
+  const radius=Math.min(520,a.radius*(1+(s.areaMult??0)+(m.area??0)));
+  return {radius,range:a.self?radius:Math.min(900,a.reach*(1+(s.reachMult??0)+(m.reach??0))+30)};
+}
+// How far each attack skill reaches now. A skill saved for the metal waits until it is this close.
+export function skillReach(p,level){
+  const out={};
+  for(const id of p.skills){
+    const a=profiles[id];
+    if(attacks(id,a))out[id]=Math.floor(skillRange(stats.get(p),a,skillMods(p,id,level)).range);
+  }
+  return out;
+}
+export function combatProgress(p,level){
+  return {reach:skillReach(p,level),bonus:p.bonus,personalXP:p.personalXP,training:[...p.training],deity:p.deity,
     kit:kit(p),cooldowns:{...p.cooldowns}};
 }
 export function gainPersonal(p,amount,level){
@@ -209,12 +228,13 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   scale*=1+buff(p,"blessing",at);
   if(p.hp<p.mhp*.4)scale*=1+(s.lowHpDamage??0);
   if(a.radius)scale*=1+(s.areaSkillDmg??0);
-  scale*=wizardFireFactor(s,id);
+  scale*=wizardFireFactor(s,id)*iceSpellFactor(s,id);
   // Players and the orc raiders are Demi-Human.
   scale*=abbeyDamageFactor(s,{skill:id,magic:a.school==="magic",human:target.id>0||!!target.kind?.startsWith("orc_")});
   if(target.elite||target.guardianGuild)scale*=1+(s.bossEliteMult??0);
   if(target.guardianGuild)scale*=1+((a.school==="magic"?s.magicBossDamage:s.physicalBossDamage)??0);
   if(a.school==="ranged")scale*=1+(s.xmasRangedPhysicalDamage??0);
+  if(a.school==="melee")scale*=1+(s.newYearMeleeDamage??0);
   if(target.id<0&&a.school!=="magic")scale*=1+(s.physicalMobDamage??0);
   if(a.school!=="magic")scale*=1+(s.physicalDamage??0);
   if(target.kind?.startsWith("orc_"))scale*=1+(s.orcDamage??0);
@@ -233,7 +253,7 @@ function outgoing(p,id,a,m,target,level,at,random,skillScale){
   return {amount:Math.round(total*scale*(.9+random()*.2)),basicShare:total>base?base/total:1};
 }
 
-export function createWarCombat({players,targets,level,random,record,strike,onDamage,siege=false}){
+export function createWarCombat({players,targets,level,random,record,strike,drain,onDamage,siege=false}){
   const hpScale=p=>stats.get(p).s.hpScale*(1+.005*(level()+p.bonus-1));
   function heal(p,value,src,from=p){
     if(!alive(p)||!Number.isFinite(value)||value<=0)return;
@@ -330,9 +350,10 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     p.regenAt=at;
     const {s}=stats.get(p);
     const rate=s.regen+(at-(p.movedAt??0)<500?s.regenMoving??0:s.regenStill??0);
-    let recovery=rate*(at-since)/1000/hpScale(p);
+    // The Samurai Specter card stops every per-second recovery.
+    let recovery=s.newYearCurse?0:rate*(at-since)/1000/hpScale(p);
     for(const [id,b] of Object.entries(p.effects)){
-      if(b.regen)recovery+=b.regen*Math.max(0,Math.min(at,b.until)-Math.max(since,b.from??since))/1000;
+      if(b.regen&&!s.newYearCurse)recovery+=b.regen*Math.max(0,Math.min(at,b.until)-Math.max(since,b.from??since))/1000;
       if(b.until<=at)delete p.effects[id];
     }
     if(at>=p.regen5At){
@@ -348,6 +369,13 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       }
     }
     heal(p,recovery,"regen");
+    if(s.newYearCurse){
+      if(p.curseLife!==p.life){p.curseLife=p.life;p.curseAt=since+SAMURAI_CURSE.every*1000;}
+      if(at>=p.curseAt){
+        p.curseAt=at+SAMURAI_CURSE.every*1000;
+        drain(p,p.mhp*s.newYearCurse,at);
+      }
+    }
   }
   function support(p,id,a,m,at,radius){
     const {s,matk}=stats.get(p),duration=1+(m.duration??0);
@@ -419,12 +447,15 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
     if(p.cooldowns[key]>at||p.stunnedUntil>at||buff(p,"silence",at))return;
     if(id==="advanced_martyr"&&p.hp<=p.mhp*.35)return;
     const m=skillMods(p,id,level());
-    const radius=Math.min(520,a.radius*(1+(s.areaMult??0)+(m.area??0)));
-    const range=a.self?radius:Math.min(900,a.reach*(1+(s.reachMult??0)+(m.reach??0))+30);
+    const {radius,range}=skillRange(stats.get(p),a,m);
     const enemies=(a.type==="buff"&&!a.stun)||id==="advanced_slim_pitcher"?[]:targets(p,at);
     const eligible=enemies.filter(q=>dist(p,q)<=range).sort((x,y)=>dist(p,x)-dist(p,y));
     if(id==="shadowstep")eligible.sort((x,y)=>(y.hp??0)-(x.hp??0));
-    const primary=preferred==null||a.self?eligible[0]:eligible.find(q=>q.id===preferred);
+    // The chosen target comes first, not alone: out of reach, the skill takes the nearest one.
+    // An attack skill meant for the metal hits the metal or is not cast at all.
+    const chosen=preferred==null?null:eligible.find(q=>q.id===preferred);
+    if(siege&&preferred===0&&!chosen&&attacks(id,a))return;
+    const primary=(a.self?null:chosen)??eligible[0];
     if(!primary&&!a.self&&a.type!=="buff")return;
     if(support(p,id,a,m,at,radius)===false)return;
     const delay=cooldown(p,a,m,at);

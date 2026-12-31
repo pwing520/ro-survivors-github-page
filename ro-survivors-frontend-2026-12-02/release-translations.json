@@ -1,4 +1,142 @@
 {
+  "2.17.1": {
+    "en": [
+      "[New] Talk to the Shrine Maiden in Fountain Plaza or at the South Gate to enter the New Year Festival solo or with a South Gate party. There are no entry requirements. Monsters are Lv. 95–99.",
+      "[New] Defeat Kasa solo for a 20% chance to face the Samurai Specter. Use a Shrine Amulet on entry to guarantee the encounter. Parties always face it without spending an amulet.",
+      "[Change] The Festival Host now handles both the Lantern Festival and the Lutie Snow Festival. Check monsters and drops, depart or open “Capsules & collection” from the list.",
+      "[Improvement] The smith now shows 24 items per page to reduce lag with large inventories. Refining keeps your page and scroll position. Turning the page doesn’t interrupt continuous refining.",
+      "[Improvement] Area bonuses increase Spear Boomerang’s hit area without enlarging the spear. The wider the area, the more golden the spear becomes. On Medium or High effects quality, a golden glow shows the hit area."
+    ],
+    "es": [
+      "[Nuevo] Habla con la Doncella del santuario en la Plaza de la Fuente o en la Puerta Sur para entrar al Festival de Año Nuevo en solitario o con un grupo de la Puerta Sur. No hay requisitos de entrada. Los monstruos son de nivel 95–99.",
+      "[Nuevo] Al derrotar a Kasa en solitario, hay un 20% de probabilidad de que aparezca el Samurai Specter. Usa un amuleto del santuario al entrar para garantizar su aparición. En grupo siempre aparece sin consumir amuletos.",
+      "[Cambio] La Anfitriona del Festival ahora da acceso al Festival de los Faroles y al Festival de la Nieve de Lutie. Desde la lista puedes consultar monstruos y botín, partir o abrir «Gacha y colección».",
+      "[Mejora] El herrero muestra 24 objetos por página para reducir las pausas con inventarios grandes. Al refinar se mantienen la página y la posición de desplazamiento. Pasar de página no interrumpe el refinamiento continuo.",
+      "[Mejora] Las bonificaciones de área de Lanza bumerán amplían la zona de impacto sin agrandar la lanza. Cuanto mayor sea el área, más dorada se verá. Con efectos en calidad media o alta, un halo dorado marca la zona de impacto."
+    ],
+    "pt-BR": [
+      "[Novo] Fale com a Donzela do Santuário na Praça da Fonte ou no Portão Sul para entrar no Festival de Ano-Novo sozinho ou com um grupo do Portão Sul. Não há requisitos de entrada. Os monstros são de nível 95–99.",
+      "[Novo] Ao derrotar Kasa em uma partida solo, você tem 20% de chance de encontrar o Samurai Specter. Use um Amuleto do Santuário ao entrar para garantir o encontro. Em grupo, ele sempre aparece sem consumir amuletos.",
+      "[Ajuste] A Anfitriã do Festival agora dá acesso ao Festival das Lanternas e ao Festival da Neve em Lutie. Na lista, confira os monstros e os drops, entre na fase ou abra “Cápsulas e coleção”.",
+      "[Melhoria] O ferreiro agora mostra 24 equipamentos por página para reduzir a lentidão com inventários grandes. O refino mantém a página e a posição de rolagem. Mudar de página não interrompe o refino contínuo.",
+      "[Melhoria] Os bônus de área de Lança Bumerangue aumentam a área de acerto sem ampliar a lança. Quanto maior a área, mais dourada fica a lança. Com os efeitos em qualidade média ou alta, um brilho dourado indica a área de acerto."
+    ],
+    "ja": [
+      "[新規] アマツ年越し祭　噴水広場か南門で神社の巫女に話しかけると、ソロまたは南門のパーティーで参加できます。入場条件はありません。モンスターは Lv 95–99 です。",
+      "[新規] 怨霊武士　ソロでカーサを倒すと20%の確率で出現します。入場時に神社のお守りを使うと必ず出現します。パーティーではお守りを消費せずに必ず出現します。",
+      "[調整] お祭りの入口　灯籠祭りとルティエの雪夜祭は、どちらも祭りの案内人から参加できます。一覧でモンスターやドロップを確認し、そのまま出発するか「ガチャとコレクション」を開けます。",
+      "[改善] 鍛冶屋　装備が多いときの動作を軽くするため、一覧をページごとに24件ずつ表示するようにしました。精錬後もページとスクロール位置を維持します。ページを切り替えても連続精錬は止まりません。",
+      "[改善] スピアブーメラン　範囲ボーナスで槍の画像が大きくならず、当たり判定だけが広がります。範囲が広いほど槍が金色に近づき、エフェクト品質が「中」「高」のときは金色の光で命中範囲を示します。"
+    ]
+  },
+  "2.17.0": {
+    "en": [
+      "[New] Visit Kafra in Fountain Plaza or at the South Gate to deposit or withdraw gear in batches. Your characters share 1,000 bag slots and 5,000 warehouse slots. Equipped gear takes no space.",
+      "[Change] New gear drops go to the warehouse when your bag is full. A warning appears when 100 or fewer slots remain across both. Once both are full, any new gear that won’t fit is sold automatically, even rare gear.",
+      "[New] Open Character → Cards to see your Card Album progress based on the cards you currently own, including socketed cards. Tap a card to see its effects and where to get it.",
+      "[New] At the smith, spend 100,000 Kafra Points to reroll a skill or basic attack damage bonus on Legendary or Relic gear. You can keep the original bonus after seeing the roll. The fee is nonrefundable.",
+      "[New] At the Skill Testing Ground, test basic attacks alone or with attack or support skills. DPS is listed separately. New targets include Elite Poring and Mastering (MVP).",
+      "[New] In solo battles, tap the diamond under Auto and choose Mini to see drops as small cards. MVP cards and pet eggs get special animations and stay pinned for 8 seconds.",
+      "[New] In Guild War, tap an enemy player to lock on and tap again to approach. Press Tab to cycle through enemy players on screen. When locked onto the Emperium, targeted skills prioritize it while it’s in range.",
+      "[New] On the main site, go to Cloud save → Delete account and confirm with the code sent to your email. Your account and cloud saves will be permanently deleted and cannot be recovered.",
+      "[Change] Guild War and the PK Arena now use the expedition formula for max HP. For first and second jobs, max HP percentage bonuses now apply after VIT. Fixed a bug that could lower max HP after a transcendent job change.",
+      "[Improvement] The Online count at the South Gate now includes signed-in players who are on solo expeditions or in menus.",
+      "[Improvement] The magnet on the minimap now appears above markers for drops, teammates and bosses.",
+      "[Fix] Guild War and World Boss battles reconnect automatically if updates stop arriving. Return on the same device with the same character to reclaim your spot."
+    ],
+    "es": [
+      "[Nuevo] Habla con Kafra en la Plaza de la Fuente o la Puerta Sur para guardar o retirar equipo en lotes. Tus personajes comparten 1.000 espacios de mochila y 5.000 de almacén. El equipo puesto no ocupa espacio.",
+      "[Cambio] Si la mochila está llena, el equipo nuevo pasa al almacén. Recibirás un aviso cuando queden 100 espacios o menos entre ambos. Si se llenan los dos, se venderá automáticamente todo el equipo nuevo que no quepa, incluso el raro.",
+      "[Nuevo] En Personaje → Cartas, el álbum muestra tu progreso según las cartas que tienes, incluidas las engarzadas. Toca una carta para ver sus efectos y cómo conseguirla.",
+      "[Nuevo] En el herrero, «Cambiar habilidad» cuesta 100.000 puntos Kafra y permite volver a sortear la bonificación de daño de habilidad o ataque básico del equipo legendario o Relic. Puedes conservar la original al ver el resultado. El coste no se reembolsa.",
+      "[Nuevo] En el Campo de pruebas puedes probar ataques básicos solos o con habilidades de ataque o apoyo. El DPS se muestra por separado. Ahora puedes elegir como objetivo a Poring élite o Mastering (MVP).",
+      "[Nuevo] En solitario, toca el rombo de «Auto» y elige «Breve» para ver el botín en tarjetas. Las cartas MVP y los huevos de mascota tienen animaciones propias y quedan fijados arriba durante 8 segundos.",
+      "[Nuevo] En la guerra de gremios, toca a un rival para fijarlo y vuelve a tocarlo para acercarte. Tab cambia entre jugadores enemigos visibles. Si fijas el Emperium, las habilidades dirigidas le dan prioridad mientras esté a su alcance.",
+      "[Nuevo] En el sitio principal, ve a Partida en la nube → Eliminar cuenta y confirma con el código que recibirás por correo electrónico. Tu cuenta y tus partidas en la nube se eliminarán de forma permanente y no podrás recuperarlas.",
+      "[Cambio] La guerra de gremios y la Arena PK usan la fórmula de HP máximo de las expediciones. En la primera y segunda clase, el bono porcentual de HP se aplica después del multiplicador de VIT. Se corrigió la pérdida de HP máximo al pasar a la segunda clase avanzada.",
+      "[Mejora] El contador «En línea» de la Puerta Sur también incluye a quienes han iniciado sesión y están en una expedición en solitario o en los menús.",
+      "[Mejora] En el minimapa, el imán aparece sobre los marcadores de botín, compañeros y jefes.",
+      "[Arreglo] La guerra de gremios y el jefe mundial se reconectan automáticamente si dejan de recibir datos. Vuelve con el mismo personaje en el mismo dispositivo para recuperar tu plaza."
+    ],
+    "pt-BR": [
+      "[Novo] Fale com a Kafra na Praça da Fonte ou no Portão Sul para guardar ou retirar equipamentos em lote. Seus personagens compartilham 1.000 espaços na mochila e 5.000 no armazém. Itens equipados não ocupam espaço.",
+      "[Ajuste] Quando a mochila enche, os novos equipamentos vão para o armazém. Um aviso aparece quando restam 100 espaços ou menos no total. Se ambos estiverem cheios, todos os equipamentos novos que não couberem serão vendidos automaticamente, inclusive os raros.",
+      "[Novo] Em Personagem → Cartas, o álbum mostra o progresso com base nas cartas que você possui, inclusive as inseridas nos equipamentos. Toque na carta para ver seus efeitos e como obtê-la.",
+      "[Novo] No ferreiro, use “Trocar habilidade” por 100.000 pontos Kafra para sortear novamente o bônus de dano de habilidade ou ataque básico de equipamentos lendários ou Relic. Você pode manter o bônus original após ver o resultado. A taxa não é devolvida.",
+      "[Novo] No Teste de habilidades, experimente ataques básicos sozinhos ou com habilidades de ataque ou suporte. O DPS aparece separado. Os novos alvos são Poring de elite e Mastering (MVP).",
+      "[Novo] Em batalhas solo, toque no losango em “Auto” e selecione “Breve” para ver os drops em cartões. Cartas MVP e ovos de mascote têm animações próprias e ficam no topo por 8 segundos.",
+      "[Novo] Na guerra de guildas, toque em um adversário para fixar o alvo e toque de novo para se aproximar. Tab alterna entre jogadores inimigos visíveis. Ao mirar no Emperium, as habilidades direcionadas dão prioridade a ele enquanto estiver ao alcance.",
+      "[Novo] No site principal, acesse Save na nuvem → Excluir conta e confirme com o código recebido por e-mail. Sua conta e seus saves na nuvem serão excluídos permanentemente e não poderão ser recuperados.",
+      "[Ajuste] A guerra de guildas e a Arena PK usam a fórmula de HP máximo das expedições. Na primeira e segunda classes, o bônus percentual de HP é aplicado após o multiplicador de VIT. Corrigida a queda de HP máximo ao avançar para a segunda classe transcendente.",
+      "[Melhoria] O contador “Online” do Portão Sul agora inclui os jogadores conectados que estão em expedições solo ou nos menus.",
+      "[Melhoria] No minimapa, o ícone do ímã aparece sobre os marcadores de drops, aliados e chefes.",
+      "[Correção] A guerra de guildas e as batalhas contra o chefe mundial tentam se reconectar se pararem de receber dados. Volte com o mesmo personagem no mesmo dispositivo para recuperar sua vaga."
+    ],
+    "ja": [
+      "[新規] 噴水広場と南門のカプラで装備をまとめて出し入れできます。同一アカウントの全キャラクターでバッグ1,000枠と倉庫5,000枠を共有します。装備中の品は枠を使いません。",
+      "[調整] バッグに入らない新しいドロップ装備は自動で倉庫に入ります。空きが合計100枠以下になると警告が出ます。両方が満杯になると、入りきらない新しい装備はレア品も含めて自動売却されます。",
+      "[新規] 「キャラクター → カード」のカードアルバムで、装備に挿したカードを含む現在の所持状況と収集率を確認できます。カードをタップすると効果と入手方法が表示されます。",
+      "[新規] 鍛冶屋の「スキル再抽選」では10万カプラポイントで伝説・Relic装備のスキルまたは通常攻撃のダメージボーナスを引き直せます。結果を見て元の効果を残せますが、費用は戻りません。",
+      "[新規] スキルテスト場で通常攻撃を単独で、または攻撃・支援スキルと組み合わせて試せます。DPSは別々に表示されます。標的にエリートポリンとマスターリング（MVP）を追加しました。",
+      "[新規] ソロ戦闘で「自動」のひし形をタップし、「簡易表示」を選ぶとドロップ品が小さなカードで表示されます。MVPカードとペットの卵は専用の演出付きで8秒間上部に固定されます。",
+      "[新規] ギルド戦で敵プレイヤーをタップするとロックし、もう一度タップすると近づきます。Tabで画面内の敵プレイヤーを切り替えられます。エンペリウムをロックすると対象指定スキルは射程内のエンペリウムを優先します。",
+      "[新規] 公式サイトの「クラウドセーブ → アカウントを削除」で、メールに届いた認証コードを使って削除を確定できます。アカウントとクラウドセーブは完全に削除され、復元できません。",
+      "[調整] ギルド戦とPKアリーナの最大HPを遠征と同じ計算式に変更しました。一次職と二次職の最大HPの割合ボーナスはVIT倍率と乗算されます。上位二次職への転職後に最大HPが減る不具合も修正しました。",
+      "[改善] 南門の「オンライン」人数に、ログイン中でソロ遠征をしているプレイヤーやメニューを開いているプレイヤーも含まれるようになりました。",
+      "[改善] ミニマップの磁石アイコンが、ドロップ品、仲間、ボスのマーカーより手前に表示されます。",
+      "[修正] ギルド戦やワールドボス戦でデータが一定時間届かないと自動で再接続します。同じ端末で同じキャラクターを使えば元の参加枠に戻れます。"
+    ]
+  },
+  "2.16.0": {
+    "en": [
+      "[New] On expeditions, check the top left for card cooldowns in seconds and the Osiris card’s auto-revive status. Tap the arrow to collapse the row or a card to see what triggers it.",
+      "[New] Guild War uses your character’s Base Lv to calculate stat points and copies all six stats by default. After leaving the battle, you can switch to another character on the same account.",
+      "[Change] Higher difficulties now grant more Base EXP in Nameless Island Abbey and Abyss Lake Underground Cave. All 8 monster types in the Abbey also grant more EXP.",
+      "[Change] The Beelzebub card now grants +5 cooldown reduction. The Necromancer card’s INT bonus rises from +1 to +4.",
+      "[Change] With Free Falcon, each basic hit has a base 15% chance to trigger a falcon attack. Every 3 points of LUK, including gear bonuses, raise that chance by 1 percentage point.",
+      "[Change] Each point of INT from dishes or stat allocation adds 2% poison damage to physical skills. Gear INT is excluded. Physical classes with poison skills can now find INT Dishes in chests.",
+      "[Change] Star Gladiators and Soul Linkers with Quick Spin start new expeditions with Lv.1 Tornado Kick.",
+      "[Change] Guild War’s standard two-handed weapons now have higher physical ATK. The sword has 70, the spear 74 and the axe 78.",
+      "[Fix] Jur, Katar, Infiltrator and Bloody Roar are once again two-handed katars exclusive to Assassins and Assassin Crosses. Weapons and shields you can no longer equip return to your inventory.",
+      "[Fix] Stalkers can now copy Back Stab and Graffiti with Preserve. Copied poison clouds deal 65% damage. Damage from Intimidate and Caltrops is now credited correctly."
+    ],
+    "es": [
+      "[Nuevo] En las expediciones, arriba a la izquierda verás la recarga de las cartas en segundos y el estado de la resurrección automática de la carta de Osiris. Toca la flecha para ocultar la fila o una carta para ver cómo se activa.",
+      "[Nuevo] En la guerra de gremios, los puntos de atributo dependen del nivel base de tu personaje. Por defecto se copian sus seis atributos. Tras salir de la batalla, puedes cambiar a otro personaje de la misma cuenta.",
+      "[Cambio] A mayor dificultad, más EXP base en la Abadía de la Isla sin Nombre y la Cueva subterránea del Lago del Abismo. Los 8 tipos de monstruos de la abadía también dan más EXP.",
+      "[Cambio] La carta de Belcebú ahora otorga +5 de reducción de recarga. La bonificación de INT de la carta de Necromancer sube de +1 a +4.",
+      "[Cambio] Con Halcón libre, cada golpe básico tiene una probabilidad base del 15% de activar el ataque del halcón. Cada 3 puntos de LUK, incluidos los del equipo, suman 1 punto porcentual.",
+      "[Cambio] Cada punto de INT de platos o asignado al personaje aumenta un 2% el daño de veneno de las habilidades físicas. No cuenta la INT del equipo. Las clases físicas con habilidades que envenenan también pueden encontrar platos de INT en cofres.",
+      "[Cambio] Los Star Gladiator y Soul Linker con Giro rápido empiezan las expediciones nuevas con Patada tornado de nivel 1.",
+      "[Cambio] En la guerra de gremios, las armas reglamentarias de dos manos ganan ataque físico. La espada sube a 70, la lanza a 74 y el hacha a 78.",
+      "[Arreglo] Jur, Katar, Infiltrator y Bloody Roar vuelven a ser katares de dos manos exclusivos de Asesinos y Assassin Cross. Las armas y los escudos que ya no puedas equipar vuelven a la mochila.",
+      "[Arreglo] Preservar ya copia Puñalada trasera y Grafiti. La nube venenosa copiada causa el 65% del daño. Se corrigió la atribución del daño de Intimidar y Abrojos."
+    ],
+    "pt-BR": [
+      "[Novo] Nas expedições, o canto superior esquerdo mostra a recarga das cartas em segundos e o estado da ressurreição automática da carta de Osíris. Toque na seta para recolher a barra ou na carta para ver como ativá-la.",
+      "[Novo] Na guerra de guildas, os pontos de atributo dependem do nível de base do seu personagem. Por padrão, os seis atributos dele são copiados. Ao sair da batalha, você pode trocar de personagem na mesma conta.",
+      "[Ajuste] Quanto maior a dificuldade, mais EXP de base na Abadia da Ilha sem Nome e na Caverna Subterrânea do Lago do Abismo. Os 8 tipos de monstros da abadia também dão mais EXP.",
+      "[Ajuste] A carta de Belzebu agora concede +5 de redução de recarga. O bônus de INT da carta de Necromante passou de +1 para +4.",
+      "[Ajuste] Com Falcão Livre, cada acerto de ataque básico tem uma chance base de 15% de fazer o falcão atacar. A cada 3 pontos de LUK, incluindo os bônus dos equipamentos, a chance sobe 1 ponto percentual.",
+      "[Ajuste] Cada ponto de INT obtido com pratos ou distribuído pelo jogador aumenta em 2% o dano de veneno das habilidades físicas. A INT dos equipamentos não conta. Classes físicas com habilidades que envenenam também podem achar pratos de INT nos baús.",
+      "[Ajuste] Mestres Taekwon e Espiritualistas com Giro Rápido começam novas expedições com Chute do Tornado no nível 1.",
+      "[Ajuste] Na guerra de guildas, as armas padrão de duas mãos ganharam ataque físico. A espada passou para 70, a lança para 74 e o machado para 78.",
+      "[Correção] Jur, Katar, Infiltrador e Rugido Sangrento voltam a ser katares de duas mãos exclusivos de Mercenários e Algozes. Armas e escudos que você não pode mais equipar voltam à mochila.",
+      "[Correção] Preservar já copia Apunhalar e Graffiti. A nuvem de veneno copiada causa 65% do dano. Corrigimos a atribuição do dano de Rapto e Estrepes."
+    ],
+    "ja": [
+      "[新規] 遠征中は画面の左上にカードのクールタイムの残り秒数と、オシリスカードの自動復活の状態を表示します。左の矢印で折りたたみ、カードをタップすると発動条件を確認できます。",
+      "[新規] ギルド戦では出撃キャラクターのBase Lvに応じてステータスポイントが決まり、初期設定ではそのキャラクターの6つのステータスを引き継ぎます。退場後は同じアカウントの別キャラクターに切り替えられます。",
+      "[調整] 名もなき島の修道院とアビスレイク地下洞窟では難易度が高いほどBase EXPが増えます。修道院のモンスター全8種の経験値も増えました。",
+      "[調整] ベルゼブブカードにクールタイム短縮+5を追加しました。ネクロマンサーカードのINT補正は+1から+4に上がりました。",
+      "[調整] ハンターの「自由な鷹」で通常攻撃の命中時に鷹が自動攻撃する基本確率は15%です。装備補正を含むLUKが3増えるごとに発動率が1ポイント上がります。",
+      "[調整] 料理とステータス振り分けで得たINTに応じて、物理スキルの毒ダメージが1ポイントあたり2%増えます。装備のINTは対象外です。毒を与えるスキルを持つ物理職も宝箱からINT料理を入手できます。",
+      "[調整] 「速攻スピン」を習得した拳聖とソウルリンカーは、新しい遠征の開始時から「旋風蹴り」Lv.1を使えます。",
+      "[調整] ギルド戦の支給武器の物理攻撃力を、両手剣は70、両手槍は74、両手斧は78に引き上げました。",
+      "[修正] ジュル、カタール、インフィルトレイター、ブラッディロアをアサシンとアサシンクロス専用の両手カタールに戻しました。装備できなくなった武器や盾はバッグに戻ります。",
+      "[修正] チェイサーの「プリザーブ」でバックスタブとグラフィティを複製できます。複製した毒霧の威力を65%にし、インティミデイトとマキビシのダメージ集計を修正しました。"
+    ]
+  },
   "2.15.1": {
     "en": [
       "[Change] The cost of a Card Gacha draw has gone from 10 cards to 40 loose cards and 500,000 Kafra Points. Each draw gives you 1 random card.",

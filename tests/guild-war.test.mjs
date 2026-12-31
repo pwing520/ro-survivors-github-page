@@ -12,7 +12,7 @@ import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-w
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {warNoticeText} from "../ro-survivors-frontend-2026-12-02/standalone-town-war-news.js";
 import {warStanding} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-ranking.js";
-import {freshBuild,warBuild,warStats,STANDARD,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,equipOffhand,warCards,cardType,cardList,cardCapacity,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {freshBuild,warBaseStats,warBuild,warStats,STANDARD,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,equipOffhand,warCards,cardType,cardList,cardCapacity,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 
 const hero={name:"守衛",look:{job:"swordsman",gender:"m",equip:{weapon:1252}},cards:[4147],level:99};
 const user=(id,guild=id)=>({seat:id,guild,name:guild,emblem:1});
@@ -95,7 +95,7 @@ test("war loadout survives a fresh module and is isolated by membership and job"
   loadout.save(draft,123);
   assert.equal(loadout.read().start,123,"a confirmed partial kit is retained on reentry");
   const key=[...data.keys()][0];
-  for(const bad of [{...kit,cards:[4147,4147]},{...kit,skills:["unknown"]},{...kit,level:20},{...kit,gear:{}}]){
+  for(const bad of [{...kit,cards:[4147,4147]},{...kit,skills:["unknown"]},{...kit,level:100},{...kit,gear:{}}]){
     data.set(key,JSON.stringify({build:bad,start:0}));
     assert.equal(loadout.read(),null);
   }
@@ -140,7 +140,7 @@ test("five guild war records keep independent builds without copying the round o
   assert.equal(reload("two","hunter",storage,"m").readRecord(1),null);
   assert.equal(reload("one","archer",storage,"m").readRecord(1),null);
   for(const i of [0,-1,1.5,6,"1"])assert.throws(()=>memory.saveRecord(i,"bad",kit),RangeError);
-  assert.throws(()=>memory.saveRecord(1,"bad",{...kit,level:20}));
+  assert.throws(()=>memory.saveRecord(1,"bad",{...kit,level:100}));
   assert.equal(memory.readRecord(1).name,"測試1");
   memory.saveRecord(2,"",freshBuild("hunter"));
   assert.equal(memory.readRecord(2).name,"配置 2");
@@ -247,7 +247,11 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   // Eight Nameless Island Abbey cards.
   assert.deepEqual([4145,4435,4436,4437,4438,4439,4440,4441].map(id=>WAR_CARDS[id].slot),
     ["accessory","shoes","accessory","accessory","headgear","shield","weapon","shoes"]);
-  assert.equal(Object.keys(WAR_CARDS).length,208);
+  assert.deepEqual(WAR_CARDS[4145], {slot:"accessory",mvp:true,stats:{castHaste:.15,haste:.05,magicDamage:.05}});
+  assert.deepEqual(WAR_CARDS[4440], {slot:"weapon",stats:{int:4,magicDamage:.05}});
+  // Eleven New Year Festival cards.
+  assert.deepEqual(WAR_CARDS[4263], {slot:"weapon",mvp:true,stats:{damageMult:.2,newYearCurse:.03}});
+  assert.equal(Object.keys(WAR_CARDS).length,219);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
@@ -543,7 +547,9 @@ test("legacy drafts, records and server snapshots retain the first accessory and
   assert.equal(createGuildWar(opts).join(user("legacy"),hero,kit,0,true).id,id);
 });
 
-test("new siege weapons use native attack, defense and job restrictions, with one representative per type",()=>{
+// Compare weapon damage with the same STR and DEX as the original reference kits.
+const referenceHero={level:60,stats:warBaseStats(30)};
+test("siege weapon stats match the loadout display and respect job and shield restrictions",()=>{
   for(const [jobs,expected] of [
     [["swordsman","knight","crusader"],[0,9,10,11,18,19,20]],
     [["merchant","blacksmith","alchemist"],[4,5,12,18,21]],
@@ -555,8 +561,8 @@ test("new siege weapons use native attack, defense and job restrictions, with on
   }
   assert.deepEqual(gearOptions("bard","weapon","m"),[1,15,18]);
   assert.deepEqual(gearOptions("bard","weapon","f"),[1,16,18]);
-  for(const [index,atk,matk=0] of [[0,32],[10,43],[9,33],[11,44],[5,34],[12,45],[7,36],[22,39],[23,42],[2,12,31],[14,12,30],[13,40]]){
-    const w=WAR_WEAPONS[index],job=w.jobs[0],kit=freshBuild(job);
+  for(const [index,atk,matk=0] of [[0,32],[10,70],[9,33],[11,74],[5,34],[12,78],[7,36],[22,39],[23,42],[2,12,31],[14,12,30],[13,40]]){
+    const w=WAR_WEAPONS[index],job=w.jobs[0],kit=freshBuild(job,referenceHero);
     equipWeapon(kit,index);
     const stats=warStats(job,kit);
     assert.equal(stats.attack,100+atk,w.name);
@@ -593,7 +599,7 @@ test("each added weapon gets its native attack and legal shield pairing on the b
 });
 
 test("assassins may mix daggers and one-handed swords, preserving both hands' cards and using the main attack",()=>{
-  const kit=freshBuild("assassin"),profile={name:"雙刃",look:{job:"assassin",gender:"f"}};
+  const kit=freshBuild("assassin",referenceHero),profile={name:"雙刃",look:{job:"assassin",gender:"f"}};
   equipWeapon(kit,3);
   equipOffhand(kit,"offhand",3);
   kit.cards=[4291,4625];
@@ -618,7 +624,7 @@ test("assassins may mix daggers and one-handed swords, preserving both hands' ca
 });
 
 test("assassins can equip a second dagger, keep four sockets per hand and trade only the offhand for a shield",()=>{
-  const kit=freshBuild("assassin"), dagger=3;
+  const kit=freshBuild("assassin",referenceHero), dagger=3;
   assert.equal(cardCapacity(warSlots(kit.gear)),16);
   equipWeapon(kit,dagger);
   kit.cards=[4146,4625,4291,4004,4021,4123,4006,4002,4010];
@@ -772,7 +778,8 @@ test("native tree constraints, locked talents and HP survive a rejoin",()=>{
   assert.equal(join({...kit,talents:{}}).error,"locked");
   assert.equal(join({...kit,talents:{"hunter.0.blitz_cd":1}}).error,"build");
   const tank={...build(),talents:{"swordsman.2.hard_skin":5}};
-  assert.equal(warStats("swordsman",tank).mhp,Math.round(warStats("swordsman",build()).mhp*1.15));
+  // 1 VIT. As on an expedition, a first job adds HP percentages to the VIT bonus.
+  assert.equal(warStats("swordsman",tank).mhp,Math.round((130+260)*1.02*1.15));
 });
 
 test("a journal from the previous protocol replaces incompatible gear without unlocking skills",t=>{
@@ -1251,7 +1258,9 @@ test("the PvP ratio applies before a player cap that is separate from the metal'
   for(const pvp of [10,3]){
     let at=0;
     const arena=createLedger({now:()=>at,random:()=>.25,initial:{...defaults,pvp,pvpBurst:400,pvpRefill:200}});
-    const a=arena.join(user("a"),hero,build(),0),b=arena.join(user("b"),hero,build(),0);
+    // The target needs more HP than it loses in this test.
+    const tank={...build(),level:99,stats:{...warBaseStats(1),vit:99}};
+    const a=arena.join(user("a"),hero,build(),0),b=arena.join(user("b"),hero,tank,0);
     for(const p of [a,b])arena.control(p.id,{t:"native",life:1,seq:1});
     const hurt=amount=>{
       arena.blow(a.id,[[b.id,amount,1]]);
@@ -1367,7 +1376,7 @@ function lethalHits(arena,attacker,victim,advance,seq=0){
   return seq;
 }
 
-test("leaving allows a new kit without refilling health or changing the job, guild or life",t=>{
+test("leaving allows a new job and kit without refilling health or changing guild or life",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-loadout-"));
   let at=0;
   const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
@@ -1384,14 +1393,34 @@ test("leaving allows a new kit without refilling health or changing the job, gui
   at+=1000;
   const hp=arena.tick().entities.find(row=>row[0]===b.id)[3];
   assert.ok(hp>0&&hp<b.spawn[3]);
+  const hunter={name:"獵人",look:{job:"archer",promotion:"hunter",gender:"f"}};
+  const marksman={level:90,stats:{str:12,agi:54,vit:46,int:38,dex:85,luk:20}};
+  const bow={...freshBuild("hunter",marksman),skills:["double_strafe"]};
+  const switchJob=(reconnect=false)=>arena.join(user("b"),hunter,bow,0,reconnect);
   assert.equal(enter(revised).error,"locked");
+  assert.equal(switchJob().error,"locked");
   arena.leave(b.id);
   assert.equal(enter(revised,true).error,"locked");
+  assert.equal(switchJob(true).error,"locked");
   assert.equal(enter({...revised,cards:[4147,4147]}).error,"build");
   assert.equal(arena.join(user("b","a"),hero,revised,0).error,"switched");
-  assert.equal(arena.join(user("b"),{name:"獵人",look:{job:"hunter",gender:"m"}},freshBuild("hunter"),0).error,"locked");
+  assert.equal(arena.roster().find(row=>row.id===b.id).name,hero.name);
+  assert.equal(arena.join(user("b"),hunter,{...bow,level:1},0).error,"build");
+  const switched=switchJob();
+  assert.equal(switched.id,b.id);
+  assert.equal(arena.player(b.id).build.level,marksman.level);
+  assert.deepEqual(arena.player(b.id).build.stats,marksman.stats);
+  assert.equal(switched.profile.name,hunter.name);
+  assert.equal(switched.profile.look.job,"hunter");
+  assert.deepEqual(switched.progress.kit,["atk_bow","double_strafe"]);
+  assert.equal(switched.spawn[3],Math.ceil(hp/b.spawn[3]*warStats("hunter",bow).mhp));
+  assert.deepEqual(switched.rollKit,b.rollKit);
+  assert.deepEqual(switchJob(true).profile,switched.profile);
+  arena.leave(b.id);
   const next=enter(revised);
   assert.equal(next.id,b.id);
+  assert.equal(next.profile.name,hero.name);
+  assert.deepEqual(arena.player(b.id).build.stats,revised.stats);
   assert.equal(next.spawn[6],b.spawn[6]);
   assert.equal(next.rollSeed,b.rollSeed);
   assert.deepEqual(next.rollKit,b.rollKit);
@@ -1406,7 +1435,30 @@ test("leaving allows a new kit without refilling health or changing the job, gui
   assert.equal(enter(revised,true).spawn[3],next.spawn[3]);
 });
 
-test("changing cards cannot refresh a spent revive or skip a death timer",()=>{
+test("identical gear still applies the new job's card bonus and a same-job character's name",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-switch-"));
+  const file=join(dir,"war.json");
+  const arena=createGuildWar({file,now:()=>1000});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  // The same rod and Rideword card are valid on both jobs.
+  const kit={...freshBuild("mage"),cards:[4185]};
+  const enter=(job,name)=>arena.join(user("seat"),{name,look:{job,gender:"m"}},kit,0);
+  const saved=()=>new Map(JSON.parse(readFileSync(file,"utf8")).seats).get("seat");
+  const mage=enter("mage","法師甲");
+  assert.equal(enter("priest","牧師甲").error,"locked");
+  arena.leave(mage.id);
+  const priest=enter("priest","牧師甲");
+  assert.equal(priest.id,mage.id);
+  assert.equal(saved().stats.armor,warStats("mage",kit).armor+1);
+  arena.leave(priest.id);
+  const other=enter("priest","牧師乙");
+  assert.equal(other.id,mage.id);
+  assert.equal(other.profile.name,"牧師乙");
+  assert.equal(arena.roster()[0].name,other.profile.name);
+  assert.equal(saved().name,other.profile.name);
+});
+
+test("changing characters or cards cannot refresh a spent revive or skip a death timer",()=>{
   let at=0;
   const arena=createLedger({now:()=>at,random:()=>0});
   const enter=cards=>arena.join(user("b"),hero,{...build(),cards},0);
@@ -1418,9 +1470,10 @@ test("changing cards cannot refresh a spent revive or skip a death timer",()=>{
   const bare=enter([]);
   assert.equal(bare.spawn[6],2);
   arena.leave(bare.id);
-  const equipped=enter([4144]);
+  const hunter={name:"追風獵人",look:{job:"hunter",gender:"m"}};
+  const equipped=arena.join(user("b"),hunter,{...freshBuild("hunter"),cards:[4144]},0);
   hit(equipped);
-  arena.tick();
+  assert.ok(arena.tick().events.some(e=>e.kind==="kill"&&e.victim===hunter.name));
   arena.leave(equipped.id);
   assert.deepEqual(enter([]),{error:"respawning",retryAfterMs:7000});
   at+=7000;
@@ -2250,6 +2303,75 @@ test("the socket refreshes skill permission at cast time and checks an offline c
   assert.equal((await read("error")).error,"membership");
 });
 
+test("an account service that does not answer ends no fight, a changed guild or five minutes do",async t=>{
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {once}=await import("node:events");
+  let clock=0,answer;
+  const arena=createGuildWar({now:()=>1000+clock,owner:team("home",0)});
+  const server=createPartyServer({rateNow:()=>clock,guildWar:{arena,redeem:()=>answer()}});
+  const url=await server.listen();
+  t.after(()=>server.close());
+  const down=()=>{throw Error("away");}, late=()=>null;
+  async function join(actor){
+    const ws=new WebSocket(url.replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+    await once(ws,"open");
+    const read=async type=>{
+      for(;;){
+        const packet=JSON.parse((await once(ws,"message"))[0]);
+        if(packet.t===type||packet.t==="error")return packet;
+      }
+    };
+    const send=packet=>ws.send(JSON.stringify({token:randomUUID(),...packet}));
+    answer=()=>actor;
+    send({t:"join",v:WAR_PROTOCOL,start:0,profile:hero,build:build()});
+    const {renewAfter,me}=await read("welcome");
+    assert.equal(renewAfter,60000);
+    send({t:"native",seq:1,life:1});
+    return {ws,read,send,me};
+  }
+  // Small steps, so that a live connection can answer the pings.
+  async function pass(ms){
+    for(const end=clock+ms;clock<end;){clock+=10000;await new Promise(resolve=>setTimeout(resolve,130));}
+  }
+  const one=await join(commander("one"));
+  for(const broken of [down,late]){
+    await pass(60000);
+    answer=broken;
+    one.send({t:"renew"});
+    assert.deepEqual(await one.read("skills"),{t:"skills",ack:true,retry:true,skills:{recall:true,guardian:true}});
+  }
+  await pass(10000);
+  one.send({t:"skill",skill:"guardian"});
+  assert.equal((await one.read("skills")).result,"unavailable");
+  assert.ok(!arena.roster().some(m=>m.guardianGuild),"never cast without a check");
+  await pass(160000);
+  assert.equal(one.ws.readyState,WebSocket.OPEN);
+  answer=()=>commander("one");
+  one.send({t:"renew"});
+  assert.ok(!(await one.read("skills")).retry);
+  await pass(290000);
+  assert.equal(one.ws.readyState,WebSocket.OPEN,"a good check starts the five minutes again");
+  const ended=one.read("error");
+  clock+=10000;
+  assert.equal((await ended).error,"expired");
+
+  const two=await join(commander("two"));
+  answer=()=>commander("two","away");
+  clock+=10000;
+  two.send({t:"renew"});
+  assert.equal((await two.read("skills")).error,"membership");
+
+  // The network died without a word. Five minutes would keep an idle fighter.
+  const three=await join(commander("three"));
+  three.ws.pause();
+  await pass(50000);
+  const cut=once(three.ws,"close");
+  three.ws.resume();
+  assert.equal((await cut)[0],1006);
+});
+
 test("capturing removes the old guardian, applies the new holder's crystal and preserves each guild's casts",t=>{
   let at=0;
   const arena=createLedger({now:()=>at,random:()=>0,owner:team("home",0)});
@@ -2290,4 +2412,93 @@ test("capturing removes the old guardian, applies the new holder's crystal and p
   assert.equal(arena.status().metal,METAL_HP);
   assert.equal(arena.status().rules.regenPercent,2);
   assert.equal(arena.castSkill(home,"guardian"),"used");
+});
+
+// One arena behind a real socket, on a clock the test controls.
+async function warService(t){
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {once}=await import("node:events");
+  const time={now:0}, lines=[], users=new Map();
+  const arena=createGuildWar({now:()=>1000+time.now,owner:team("home",0)});
+  const server=createPartyServer({rateNow:()=>time.now,guildWar:{arena,log:line=>lines.push(line),redeem:token=>users.get(token)}});
+  const url=await server.listen();
+  t.after(()=>server.close());
+  async function join(actor,extra={}){
+    const ws=new WebSocket(url.replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+    await once(ws,"open");
+    const reply=new Promise(resolve=>ws.on("message",raw=>{const p=JSON.parse(raw);if(["welcome","error"].includes(p.t))resolve(p);}));
+    const token=randomUUID();users.set(token,actor);
+    ws.send(JSON.stringify({t:"join",v:WAR_PROTOCOL,start:0,token,profile:hero,build:build(),...extra}));
+    return {ws,reply:await reply};
+  }
+  const events=()=>lines.map(line=>JSON.parse(line.replace("[guild war] ","")));
+  async function until(event,count=1){
+    for(let i=0;i<200;i++){
+      const found=events().filter(e=>e.event===event);
+      if(found.length>=count)return found;
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    assert.fail("nothing logged about: "+event+" in "+lines.join());
+  }
+  return {time,lines,join,until,once,WebSocket};
+}
+
+test("everything sent during a stall may arrive at once, a real flood may not",async t=>{
+  const {join,once,until,WebSocket}=await warService(t);
+  const {ws,reply}=await join(commander("one"));
+  let seq=0;
+  const send=count=>{while(count--)ws.send(JSON.stringify({t:"native",seq:++seq,life:1}));};
+  const answered=()=>{ws.ping();return Promise.race([once(ws,"pong"),once(ws,"close")]);};
+  // The page sends about twelve a second and gives up after five to eight seconds.
+  send(120);
+  await answered();
+  assert.equal(ws.readyState,WebSocket.OPEN);
+  const closed=once(ws,"close");
+  send(400);
+  assert.equal(String((await closed)[1]),"rate");
+  const [lost]=await until("lost");
+  assert.equal(lost.reason,"rate");
+  assert.equal(lost.fighter,reply.me);
+});
+
+test("every lost fighter leaves a reason in the log, without saying who it was",async t=>{
+  const {time,lines,join,until,once}=await warService(t);
+  const actor=commander("secret-seat");
+  const one=await join(actor), {me,epoch}=one.reply;
+  time.now+=500;
+  one.ws.terminate();
+  const [cut]=await until("lost");
+  assert.equal(cut.reason,"cut off");
+  assert.equal(cut.code,1006);
+  assert.equal(cut.fighter,me);
+  assert.equal(cut.silentMs,500);
+  assert.equal(cut.others,0);
+
+  const two=await join(actor,{reconnect:true,epoch});
+  assert.equal(two.reply.me,me);
+  assert.deepEqual((await until("back")).map(e=>[e.fighter,e.replaced]),[[me,false]]);
+  two.ws.close(4000);
+  assert.equal((await until("lost",2))[1].reason,"page heard nothing");
+
+  const wrong=await join(actor,{reconnect:true,epoch:epoch+1});
+  assert.equal(wrong.reply.error,"restarted");
+  assert.equal((await until("refused"))[0].error,"restarted");
+
+  const three=await join(actor,{reconnect:true,epoch});
+  time.now+=4000;
+  const [stalled]=await until("service stalled");
+  // The half second before the first loss may still count towards the same tick.
+  assert.ok(stalled.ms>=3900&&stalled.ms<=4400,stalled.ms);
+  assert.equal(stalled.fighters,1);
+  const gone=once(three.ws,"close");
+  three.ws.pause();
+  time.now+=36000;
+  assert.equal((await until("lost",3))[2].reason,"no answer");
+  three.ws.resume();
+  await gone;
+
+  for(const word of ["secret-seat",hero.name,"home","127.0.0.1"])
+    assert.ok(!lines.join().includes(word),"never written: "+word);
 });
