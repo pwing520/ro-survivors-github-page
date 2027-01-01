@@ -171,8 +171,8 @@ function syncDiag(src, cloudHash, cloudSave) {
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix93 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    const b = document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix94 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
@@ -935,3 +935,13 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
 // fix66: restore full-map vacuum during the 15s victory loot countdown (lootUntil/closeAt), upstream 2.9 merge.
 (function(){setInterval(function(){try{var w=(window.__roTest&&window.__roTest.getWorld&&window.__roTest.getWorld())||(window.expedition&&window.expedition.world&&window.expedition.world());if(w&&w.closeAt>w.time){if(typeof w.vacuum==='function')w.vacuum();if(w.player)['pickups','gems','orbs','drops','loot','items','expGems','souls'].forEach(function(k){if(Array.isArray(w[k]))w[k].forEach(function(p){if(p){p.x=w.player.x;p.y=w.player.y;if('vx' in p)p.vx=0;if('vy' in p)p.vy=0}})});if(typeof w.updatePickups==='function')w.updatePickups(0.5);if(typeof w.sweepPickups==='function')w.sweepPickups();}}catch(e){}},250);})();
 (function(){var found=null;setInterval(function(){try{if(!found||typeof found.vacuum!=='function'){for(var k in window){try{var v=window[k];if(v&&typeof v==='object'&&typeof v.vacuum==='function'&&'lootUntil' in v&&'closeAt' in v){found=v;break;}if(v&&typeof v==='object'&&typeof v.world==='function'){var w=v.world();if(w&&typeof w.vacuum==='function'&&'lootUntil' in w){found=w;break;}}}catch(e){}}}if(found&&found.lootUntil>found.time&&found.closeAt>found.time)found.vacuum();}catch(e){}},500);})();
+
+// fix94: main menu watchdog. After cloud load splash may leave while
+// charselect/lobby/hud all stay hidden (blank background, cannot enter
+// South Gate party). If that state persists, reveal charselect.
+(function(){var ticks=0;setInterval(function(){try{
+  var vis=function(id){var e=document.getElementById(id);return !!e&&!e.hidden&&!e.classList.contains('hidden')&&e.getClientRects().length>0;};
+  var splash=document.getElementById('splash');
+  var splashGone=!splash||splash.classList.contains('hidden')||splash.classList.contains('leaving')||splash.classList.contains('menu')||!vis('splash');
+  if(splashGone&&!vis('charselect')&&!vis('lobby-ui')&&!vis('hud')){ticks++;if(ticks>=3){var c=document.getElementById('charselect');if(c){c.classList.remove('hidden');c.hidden=false;}if(splash){splash.classList.add('hidden');}ticks=0;}}else ticks=0;
+}catch(e){}},1000);})();
