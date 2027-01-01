@@ -171,8 +171,8 @@ function syncDiag(src, cloudHash, cloudSave) {
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix94 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    const b = document.getElementById("ro-fix95-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix95 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
@@ -936,12 +936,96 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
 (function(){setInterval(function(){try{var w=(window.__roTest&&window.__roTest.getWorld&&window.__roTest.getWorld())||(window.expedition&&window.expedition.world&&window.expedition.world());if(w&&w.closeAt>w.time){if(typeof w.vacuum==='function')w.vacuum();if(w.player)['pickups','gems','orbs','drops','loot','items','expGems','souls'].forEach(function(k){if(Array.isArray(w[k]))w[k].forEach(function(p){if(p){p.x=w.player.x;p.y=w.player.y;if('vx' in p)p.vx=0;if('vy' in p)p.vy=0}})});if(typeof w.updatePickups==='function')w.updatePickups(0.5);if(typeof w.sweepPickups==='function')w.sweepPickups();}}catch(e){}},250);})();
 (function(){var found=null;setInterval(function(){try{if(!found||typeof found.vacuum!=='function'){for(var k in window){try{var v=window[k];if(v&&typeof v==='object'&&typeof v.vacuum==='function'&&'lootUntil' in v&&'closeAt' in v){found=v;break;}if(v&&typeof v==='object'&&typeof v.world==='function'){var w=v.world();if(w&&typeof w.vacuum==='function'&&'lootUntil' in w){found=w;break;}}}catch(e){}}}if(found&&found.lootUntil>found.time&&found.closeAt>found.time)found.vacuum();}catch(e){}},500);})();
 
-// fix94: main menu watchdog. After cloud load splash may leave while
-// charselect/lobby/hud all stay hidden (blank background, cannot enter
-// South Gate party). If that state persists, reveal charselect.
-(function(){var ticks=0;setInterval(function(){try{
-  var vis=function(id){var e=document.getElementById(id);return !!e&&!e.hidden&&!e.classList.contains('hidden')&&e.getClientRects().length>0;};
-  var splash=document.getElementById('splash');
-  var splashGone=!splash||splash.classList.contains('hidden')||splash.classList.contains('leaving')||splash.classList.contains('menu')||!vis('splash');
-  if(splashGone&&!vis('charselect')&&!vis('lobby-ui')&&!vis('hud')){ticks++;if(ticks>=3){var c=document.getElementById('charselect');if(c){c.classList.remove('hidden');c.hidden=false;}if(splash){splash.classList.add('hidden');}ticks=0;}}else ticks=0;
-}catch(e){}},1000);})();
+// fix95: main-menu watchdog v2. fix94 only unhid #charselect, which shows
+// an empty shell when the roster render (jA/o in the main bundle) never
+// ran: no slots, South Gate button stays disabled, Play does nothing.
+// Instead drive the real entry path and refresh the roster:
+//  - splash gone but no charselect/lobby/hud: restore splash, then enter
+//    via guest tab + sp-play (cloud-save intercepts sp-play clicks while
+//    its login tab is active, so switch to the guest tab first);
+//  - splash up, logged in, sp-play ready, but entry never happens: enter;
+//  - charselect up but roster blank while storage holds characters:
+//    mirror characters to the plain localStorage key the bundle scans,
+//    dispatch ro-local-save-imported (jA refresh listener), re-enter via
+//    splash if no slots were ever rendered, reload once as last resort;
+//  - roster rendered but nothing selected (South Gate disabled): click
+//    the first non-empty slot so the bundle re-renders with a selection.
+(function () {
+  var stuck = 0, entries = 0, lastSlotClick = 0;
+  var vis = function (id) { var e = document.getElementById(id); return !!e && !e.hidden && !e.classList.contains("hidden") && e.getClientRects().length > 0; };
+  var storageChars = function () {
+    try { return charactersOf(makeSave(readProgress())); } catch (e) { return []; }
+  };
+  var mirrorChars = function (chars) {
+    try {
+      var cur = JSON.parse(localStorage.getItem(charactersKey) || "null");
+      if (!Array.isArray(cur) || cur.length < chars.length) localStorage.setItem(charactersKey, JSON.stringify(chars));
+    } catch (e) {}
+  };
+  var enter = function () {
+    var play = document.getElementById("sp-play");
+    if (!play || play.disabled || !play.classList.contains("ready") || entries >= 3) return false;
+    entries++;
+    var guest = document.getElementById("sp-guest-tab");
+    if (guest) guest.click();
+    play.click();
+    return true;
+  };
+  setInterval(function () {
+    try {
+      if (vis("lobby-ui") || vis("hud")) { stuck = 0; return; }
+      var splash = document.getElementById("splash");
+      var play = document.getElementById("sp-play");
+      var playReady = !!play && !play.disabled && play.classList.contains("ready");
+      if (vis("charselect")) {
+        var slots = document.querySelectorAll("#slots .slot");
+        var filled = document.querySelectorAll("#slots .slot:not(.empty)");
+        if (filled.length) {
+          stuck = 0;
+          var town = document.getElementById("btn-town");
+          var selected = document.querySelector("#slots .slot.selected:not(.empty)");
+          if (town && town.disabled && !selected && Date.now() - lastSlotClick > 5000) {
+            lastSlotClick = Date.now();
+            filled[0].click();
+          }
+          return;
+        }
+        var chars = storageChars();
+        if (!chars.length) { stuck = 0; return; }
+        stuck++;
+        if (stuck === 2) {
+          mirrorChars(chars);
+          window.dispatchEvent(new Event("ro-local-save-imported"));
+        } else if (stuck === 5 && !slots.length) {
+          // Roster render never ran: go back through the splash entry.
+          document.getElementById("charselect").classList.add("hidden");
+          if (splash) splash.classList.remove("hidden", "menu", "leaving");
+          if (!enter()) stuck = 4;
+        } else if (stuck >= 9 && !sessionStorage.getItem("fix95-menu-reload")) {
+          sessionStorage.setItem("fix95-menu-reload", "1");
+          mirrorChars(chars);
+          location.reload();
+        }
+        return;
+      }
+      // Charselect hidden and not in town/battle.
+      var splashGone = !splash || splash.classList.contains("hidden") ||
+        splash.classList.contains("leaving") || splash.classList.contains("menu") || !vis("splash");
+      if (splashGone) {
+        stuck++;
+        if (stuck >= 3) {
+          if (splash) splash.classList.remove("hidden", "menu", "leaving");
+          if (playReady) enter();
+          stuck = 0;
+        }
+        return;
+      }
+      var identity = document.getElementById("standalone-cloud-identity");
+      var loggedIn = !!identity && /@|已登入/.test(identity.textContent || "");
+      if (playReady && loggedIn) {
+        stuck++;
+        if (stuck >= 5) { enter(); stuck = 0; }
+      } else stuck = 0;
+    } catch (e) {}
+  }, 1000);
+})();
