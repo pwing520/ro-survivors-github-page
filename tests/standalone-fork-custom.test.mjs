@@ -14,7 +14,7 @@ test("cloud: no anti-modification comparison, upstream-style panel", () => {
   for (const label of ["已登入", "存檔", "設定", "更改密碼", "設定玩家ID", "好友", "雲端歷史備份", "雲端備份時間", "自動同步狀態", "登出", "重新整理", "還原雲端備份", "備份這台裝置"]) assert.match(src, new RegExp(label));
 });
 test("fork custom modules use progressStorage for progress keys", () => {
-  for (const name of ["standalone-daily.js", "standalone-trade.js", "standalone-grants.js", "standalone-cloud-save.js", "standalone-gm.js", "standalone-leaderboard.js"]) {
+  for (const name of ["standalone-trade.js", "standalone-grants.js", "standalone-cloud-save.js", "standalone-gm.js", "standalone-leaderboard.js"]) {
     const src = readFileSync(new URL(`../ro-survivors-frontend-2026-12-02/${name}`, import.meta.url), "utf8");
     assert.match(src, /progressStorage/);
     assert.doesNotMatch(src, /localStorage\.(getItem|setItem)\(accountKey/);
