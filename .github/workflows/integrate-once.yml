@@ -35,18 +35,22 @@ jobs:
           done
           COMMIT=$(git rev-parse d5b068fb^{commit})
           echo "Bundle commit: $COMMIT"
-          git show -s --format=fuller "$COMMIT"
-          echo "--- diff main..fix100 ---"
-          git diff --name-status HEAD "$COMMIT"
-          git diff --stat HEAD "$COMMIT"
-          echo "--- diff fix99tip..fix100 ---"
-          git diff --stat e94fa4c "$COMMIT" || true
-          COUNT=$(git diff --name-only HEAD "$COMMIT" | wc -l)
+          git cat-file commit "$COMMIT"
+          TREE=$(git cat-file commit "$COMMIT" | sed -n 's/^tree //p')
+          echo "Tree: $TREE"
+          echo "--- diff main..fix100tree ---"
+          git diff --name-status HEAD "$TREE"
+          git diff --stat HEAD "$TREE"
+          COUNT=$(git diff --name-only HEAD "$TREE" | wc -l)
           echo "Changed files vs main: $COUNT"
           test "$COUNT" -le 40
           test "$COUNT" -ge 1
-          git checkout "$COMMIT" -- .
+          git diff --name-only --diff-filter=D HEAD "$TREE" > /tmp/deleted.txt
+          git checkout "$TREE" -- .
+          while IFS= read -r P; do [ -n "$P" ] && git rm -q --ignore-unmatch -- "$P"; done < /tmp/deleted.txt
           git diff --cached --stat
-          git commit -C "$COMMIT"
+          git cat-file commit "$COMMIT" | sed '1,/^$/d' > /tmp/msg.txt
+          cat /tmp/msg.txt
+          git commit -F /tmp/msg.txt
           git show -s --format=fuller HEAD
           git push origin HEAD:refs/heads/fix/festival-cosmetics-fix100
