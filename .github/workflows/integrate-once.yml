@@ -1,0 +1,52 @@
+name: Integrate fix100 bundle (once)
+
+on:
+  push:
+    branches: [temp-fix100-bundle]
+    paths: ['.github/workflows/integrate-once.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Unbundle and cherry-pick fix100 onto main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin temp-fix100-bundle main
+          git show origin/temp-fix100-bundle:fix100-festival-cosmetics.bundle > /tmp/fix100.bundle
+          git bundle verify /tmp/fix100.bundle || true
+          git bundle unbundle /tmp/fix100.bundle
+          COMMIT=$(git rev-parse d5b068fb^{commit})
+          echo "Bundle commit: $COMMIT"
+          git log -1 --format=fuller "$COMMIT"
+          PARENT=$(git rev-parse "$COMMIT^" 2>/dev/null || echo none)
+          echo "Parent: $PARENT"
+          if git cat-file -e "$PARENT^{commit}" 2>/dev/null && git merge-base --is-ancestor "$PARENT" HEAD; then
+            echo "Parent present on main; cherry-picking."
+            if ! git cherry-pick -x -X theirs "$COMMIT"; then
+              echo "Conflict: keeping fix100 version."
+              git checkout --theirs -- . || true
+              git add -A
+              GIT_EDITOR=true git cherry-pick --continue
+            fi
+          else
+            echo "Parent missing from main; overlaying commit tree."
+            git checkout "$COMMIT" -- .
+            COUNT=$(git diff --cached --name-only | wc -l)
+            echo "Changed files: $COUNT"
+            git diff --cached --stat
+            test "$COUNT" -le 40
+            git commit -C "$COMMIT"
+          fi
+          git log -1 --format=fuller
+          git diff --stat HEAD^ HEAD
+          git push origin HEAD:refs/heads/fix/festival-cosmetics-fix100
