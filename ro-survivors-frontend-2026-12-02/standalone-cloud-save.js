@@ -171,8 +171,8 @@ function syncDiag(src, cloudHash, cloudSave) {
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
     window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix95-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix95 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    const b = document.getElementById("ro-fix96-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix96 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
@@ -936,21 +936,37 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
 (function(){setInterval(function(){try{var w=(window.__roTest&&window.__roTest.getWorld&&window.__roTest.getWorld())||(window.expedition&&window.expedition.world&&window.expedition.world());if(w&&w.closeAt>w.time){if(typeof w.vacuum==='function')w.vacuum();if(w.player)['pickups','gems','orbs','drops','loot','items','expGems','souls'].forEach(function(k){if(Array.isArray(w[k]))w[k].forEach(function(p){if(p){p.x=w.player.x;p.y=w.player.y;if('vx' in p)p.vx=0;if('vy' in p)p.vy=0}})});if(typeof w.updatePickups==='function')w.updatePickups(0.5);if(typeof w.sweepPickups==='function')w.sweepPickups();}}catch(e){}},250);})();
 (function(){var found=null;setInterval(function(){try{if(!found||typeof found.vacuum!=='function'){for(var k in window){try{var v=window[k];if(v&&typeof v==='object'&&typeof v.vacuum==='function'&&'lootUntil' in v&&'closeAt' in v){found=v;break;}if(v&&typeof v==='object'&&typeof v.world==='function'){var w=v.world();if(w&&typeof w.vacuum==='function'&&'lootUntil' in w){found=w;break;}}}catch(e){}}}if(found&&found.lootUntil>found.time&&found.closeAt>found.time)found.vacuum();}catch(e){}},500);})();
 
-// fix95: main-menu watchdog v2. fix94 only unhid #charselect, which shows
-// an empty shell when the roster render (jA/o in the main bundle) never
-// ran: no slots, South Gate button stays disabled, Play does nothing.
-// Instead drive the real entry path and refresh the roster:
-//  - splash gone but no charselect/lobby/hud: restore splash, then enter
-//    via guest tab + sp-play (cloud-save intercepts sp-play clicks while
-//    its login tab is active, so switch to the guest tab first);
-//  - splash up, logged in, sp-play ready, but entry never happens: enter;
+// fix96: main-menu watchdog v3. fix96 clicked the guest tab before
+// sp-play, but cloud-save treats an explicit guest-tab choice while
+// signed in as switchToGuest(): it sets the persisted guest flag and
+// clears the cloud user, so entry ran as guest with a blank roster and
+// South Gate stayed disabled. NEVER click the guest tab here. Instead:
+//  - login/register panel up: click its enabled "playGame" action button
+//    (cloud-save startFromAccount path, keeps the cloud identity);
+//  - guest panel already up: click sp-play directly;
+//  - also drop any guest flag fix96 persisted and reload once so the
+//    saved cloud session is checked again;
 //  - charselect up but roster blank while storage holds characters:
 //    mirror characters to the plain localStorage key the bundle scans,
-//    dispatch ro-local-save-imported (jA refresh listener), re-enter via
-//    splash if no slots were ever rendered, reload once as last resort;
+//    dispatch ro-local-save-imported, re-enter via splash if no slots
+//    were ever rendered, reload once as last resort;
 //  - roster rendered but nothing selected (South Gate disabled): click
 //    the first non-empty slot so the bundle re-renders with a selection.
 (function () {
+  try {
+    var clearedGuest = false;
+    for (var i = sessionStorage.length - 1; i >= 0; i--) {
+      var k = sessionStorage.key(i);
+      if (k && /cloud-auth.*:guest$/.test(k) && sessionStorage.getItem(k) === "1") {
+        sessionStorage.removeItem(k); clearedGuest = true;
+      }
+    }
+    if (clearedGuest && !sessionStorage.getItem("fix96-guest-restore")) {
+      sessionStorage.setItem("fix96-guest-restore", "1");
+      setTimeout(function () { location.reload(); }, 300);
+      return;
+    }
+  } catch (e) {}
   var stuck = 0, entries = 0, lastSlotClick = 0;
   var vis = function (id) { var e = document.getElementById(id); return !!e && !e.hidden && !e.classList.contains("hidden") && e.getClientRects().length > 0; };
   var storageChars = function () {
@@ -965,11 +981,24 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
   var enter = function () {
     var play = document.getElementById("sp-play");
     if (!play || play.disabled || !play.classList.contains("ready") || entries >= 3) return false;
-    entries++;
-    var guest = document.getElementById("sp-guest-tab");
-    if (guest) guest.click();
-    play.click();
-    return true;
+    // Account panel up: its primary action runs startFromAccount, which
+    // switches panels internally without dropping the cloud identity.
+    var panels = ["sp-login-panel", "sp-register-panel"];
+    for (var i = 0; i < panels.length; i++) {
+      var panel = document.getElementById(panels[i]);
+      if (panel && !panel.hidden) {
+        var btns = panel.querySelectorAll("button");
+        for (var j = 0; j < btns.length; j++) {
+          if (!btns[j].disabled && /開始遊玩|Jugar|Start playing|Jogar|ゲーム開始/.test(btns[j].textContent || "")) {
+            entries++; btns[j].click(); return true;
+          }
+        }
+        return false; // signed-in panel without an enabled entry: wait
+      }
+    }
+    var guestPanel = document.getElementById("sp-guest-panel");
+    if (guestPanel && !guestPanel.hidden) { entries++; play.click(); return true; }
+    return false;
   };
   setInterval(function () {
     try {
@@ -1001,8 +1030,8 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
           document.getElementById("charselect").classList.add("hidden");
           if (splash) splash.classList.remove("hidden", "menu", "leaving");
           if (!enter()) stuck = 4;
-        } else if (stuck >= 9 && !sessionStorage.getItem("fix95-menu-reload")) {
-          sessionStorage.setItem("fix95-menu-reload", "1");
+        } else if (stuck >= 9 && !sessionStorage.getItem("fix96-menu-reload")) {
+          sessionStorage.setItem("fix96-menu-reload", "1");
           mirrorChars(chars);
           location.reload();
         }
@@ -1020,9 +1049,13 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
         }
         return;
       }
-      var identity = document.getElementById("standalone-cloud-identity");
+      var identity = document.getElementById("sp-cloud-identity") ||
+        document.getElementById("standalone-cloud-identity");
       var loggedIn = !!identity && /@|已登入/.test(identity.textContent || "");
-      if (playReady && loggedIn) {
+      var accountPanel = ["sp-login-panel", "sp-register-panel"].some(function (id) {
+        var p = document.getElementById(id); return !!p && !p.hidden;
+      });
+      if (playReady && (loggedIn || accountPanel)) {
         stuck++;
         if (stuck >= 5) { enter(); stuck = 0; }
       } else stuck = 0;
