@@ -72,13 +72,13 @@ function transaction(db, mode, run) {
 const reserveKey = "ro-survivors.reserve.v1";
 function reserveWrites(records, key, value, changes) {
   const index = key+":blocks";
-  const prior = records.get(index) ?? [];
+  const prior = Array.isArray(records.get(index)) ? records.get(index) : [];
   const pieces = value===null ? [] : JSON.parse(value).map(item=>JSON.stringify(item));
   const blocks = [];
   let next=0;
   for (const id of prior) {
     const kept=[];
-    for (const item of JSON.parse(records.get(key+":"+id))) {
+    for (const item of JSON.parse(records.get(key+":"+id) ?? "[]")) {
       if (JSON.stringify(item)===pieces[next]) kept.push(pieces[next++]);
     }
     if (kept.length) blocks.push([id,"["+kept.join(",")+"]"]);
@@ -193,6 +193,8 @@ class ProgressStorage extends EventTarget {
   #state = "idle";
   #replacing = false;
   #slow;
+  #retryTimer;
+  #failures = 0;
 
   constructor(db, records) {
     super();
@@ -295,7 +297,7 @@ class ProgressStorage extends EventTarget {
   #queue(key, value) {
     this.#apply([[key, value]]);
     this.#pending.set(key, value);
-    if (!this.#writing) this.flush().catch(() => {});
+    if (!this.#writing && !this.#retryTimer) this.flush().catch(() => {});
   }
 
   async #commit(changes, check) {
@@ -351,23 +353,70 @@ class ProgressStorage extends EventTarget {
     }
   }
 
+  // fix99: another tab/instance committed first. Adopt its revision and
+  // records (keeping our pending values) so the retry can succeed instead
+  // of conflicting forever on a stale revision.
+  async #refresh() {
+    let keys, values;
+    await transaction(this.#db, "readonly", store => {
+      keys = store.getAllKeys();
+      values = store.getAll();
+    });
+    const fresh = new Map(keys.result.map((key, i) => {
+      const value = values.result[i];
+      return [key, key.endsWith(journalSuffix) ? readBagChanges(value) : value];
+    }));
+    for (const [key, value] of fresh) {
+      if (!key.endsWith(reserveKey) || typeof value === "string") continue;
+      const items = value.blocks.flatMap(id => JSON.parse(fresh.get(key + ":" + id) ?? "[]"));
+      if (items.length !== value.count) throw Error("Incomplete reserve");
+      fresh.set(key + ":blocks", value.blocks);
+      fresh.set(key, JSON.stringify(items));
+    }
+    for (const key of [...this.#records.keys()]) {
+      if (!fresh.has(key) && !this.#pending.has(key)) this.#records.delete(key);
+    }
+    for (const [key, value] of fresh) {
+      if (!this.#pending.has(key)) this.#records.set(key, value);
+    }
+    this.#apply(this.#pending);
+  }
+
   flush() {
     if (this.#writing) return this.#writing;
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = undefined;
     if (!this.#pending.size) return Promise.resolve();
     this.#writing = Promise.resolve().then(async () => {
       try {
         while (this.#pending.size) {
           const changes = new Map(this.#pending);
-          await this.#commit(changes);
+          for (let attempt = 0; ; attempt++) {
+            try { await this.#commit(changes); break; }
+            catch (error) {
+              if (!(error instanceof ProgressConflict) || attempt >= 3) throw error;
+              await this.#refresh();
+              for (const [key, value] of this.#pending) changes.set(key, value);
+            }
+          }
           for (const [key, value] of changes) {
             if (this.#pending.get(key) === value) this.#pending.delete(key);
           }
         }
         this.#notice?.remove();
         this.#notice = null;
+        this.#failures = 0;
       } catch (error) {
         this.#notice ??= warning(false);
         console.error("Persist local progress", error);
+        // fix99: back off instead of retrying a full commit on every
+        // autosave, which stalled gameplay while the banner was up.
+        this.#failures++;
+        const delay = Math.min(30000, 5000 * this.#failures);
+        this.#retryTimer = setTimeout(() => {
+          this.#retryTimer = undefined;
+          if (this.#pending.size) this.flush().catch(() => {});
+        }, delay);
         throw error;
       } finally {
         this.#writing = null;
@@ -407,7 +456,7 @@ class ProgressStorage extends EventTarget {
     } finally {
       this.#writing = null;
       this.#replacing = false;
-      if (this.#pending.size) this.flush().catch(() => {});
+      if (this.#pending.size && !this.#retryTimer) this.flush().catch(() => {});
       else this.#stateChanged(applied ? "saved" : "idle");
     }
   }
@@ -465,4 +514,10 @@ export async function progressSaved(storage = progressStorage, limit = 10000) {
 }
 
 // Hydrate before the first character read or authentication callback.
-export const progressStorage = globalThis.window === globalThis ? (globalThis.__roProgressStorage ??= await initialize()) : undefined;
+// fix99: store the promise before awaiting. Two module copies (plain and
+// ?v= URLs) evaluating together used to each initialize their own
+// ProgressStorage; the two instances then fought over the slot revision
+// and every later write failed with a conflict.
+export const progressStorage = globalThis.window === globalThis
+  ? await (globalThis.__roProgressStoragePromise ??= initialize().then(storage => globalThis.__roProgressStorage = storage))
+  : undefined;

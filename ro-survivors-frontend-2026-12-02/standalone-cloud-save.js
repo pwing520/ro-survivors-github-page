@@ -141,9 +141,12 @@ function hashSave(save) {
 // 未 parse 的原始字串 hash：每分鐘自動上傳先用這個便宜比對，
 // 沒變就直接跳過 JSON.parse 全存檔 + 穩定序列化 + 查詢。
 function hashEntries(entries) {
-  let text = "";
-  for (const key of [...entries.keys()].sort()) text += `${key}\0${entries.get(key)}\0`;
-  return hashText(text);
+  // fix99: hash incrementally; concatenating a multi-MB save into one
+  // string every checkpoint tick stalled the main thread.
+  let hash = 5381;
+  const mix = text => { for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0; };
+  for (const key of [...entries.keys()].sort()) { mix(key); mix("\0"); mix(entries.get(key) ?? ""); mix("\0"); }
+  return String(hash);
 }
 // 空存檔（無角色、無貨幣/素材/卡片/裝備）：與另一邊不同時自動讓有資料的一邊勝出，
 // 不跳確認視窗（新裝置登入、剛創帳號只有稱號等情況）。
@@ -164,15 +167,15 @@ const normalizeTime = value => {
 };
 
 // fix72 diagnostic badge: local hash, cloud/meta hash, last sync source.
-function syncDiag(src, cloudHash, cloudSave) {
+function syncDiag(src, cloudHash, cloudSave, localHash) {
   try {
-    const localSave = makeSave(readProgress());
-    const local = hashSave(localSave);
+    const localSave = localHash ? null : makeSave(readProgress());
+    const local = localHash ?? hashSave(localSave);
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
-    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix98-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix98 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
+    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(cloudSave ?? localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
+    const b = document.getElementById("ro-fix99-badge")||document.getElementById("ro-fix98-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix99 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(cloudSave ?? localSave)}`;
   } catch {}
 }
 function readMeta() {
@@ -352,9 +355,9 @@ async function init() {
     checkpointHash = rawHash;
     clearTimeout(checkpointTimer);
     checkpointTimer = setTimeout(() => { checkpointHash = null; void upload(false); }, 2500);
-  }, 4000);
+  }, 15000); // fix99: full-save hash+upload every 4s lagged large saves
   window.addEventListener("pagehide", () => { if (user && !inBattle()) void upload(false); });
-  setInterval(updateSaveButton, 400); let fix63WasBattle = false; setInterval(() => { const b = inBattle(); if (fix63WasBattle && !b && (inTown() || onCharSelect())) setTimeout(() => void upload(false), 2500); fix63WasBattle = b; }, 1000); setInterval(() => { if (!inBattle()) void upload(false); }, 300000);
+  setInterval(updateSaveButton, 1000); let fix63WasBattle = false; setInterval(() => { const b = inBattle(); if (fix63WasBattle && !b && (inTown() || onCharSelect())) setTimeout(() => void upload(false), 2500); fix63WasBattle = b; }, 1000); setInterval(() => { if (!inBattle()) void upload(false); }, 300000);
   window.addEventListener("resize", updateSaveButton);
   const render = () => {
     updateSaveButton(); loginButton.textContent = user ? "存檔" : "登入"; cloudIdentity.textContent = user ? "已登入：" + (user.email || "") : "未登入";
@@ -413,12 +416,13 @@ async function init() {
       if (error) throw error;
       // fix70: read back and verify content, not just the timestamp. A
       // same-time old-content row must not be reported as uploaded.
+      const uploadHash = hashSave(saveToUpload);
       const readback = await fetchCloud().catch(() => null);
-      if (!readback || hashSave(readback.data) !== hashSave(saveToUpload)) {
+      if (!readback || hashSave(readback.data) !== uploadHash) {
         setStatus("雲端上傳驗證失敗，將重試");
         return false;
       }
-      writeMeta({ hash: hashSave(saveToUpload), cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); syncDiag("upload", hashSave(saveToUpload), saveToUpload); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
+      writeMeta({ hash: uploadHash, cloudUpdatedAt: normalizeTime(readback.updated_at || updatedAt) }); syncDiag("upload", uploadHash, saveToUpload, uploadHash); if (importPending) { try { localStorage.removeItem("ro-cloud-import-pending"); } catch {} }
       lastRawHash = saveToUpload === save ? rawHash : null;
       setStatus("雲端已上傳 " + new Date().toLocaleTimeString() + (preservedCharacters ? "（已保留另一裝置 " + preservedCharacters + " 名角色，重新整理後可見）" : ""));
       return true;
@@ -967,7 +971,7 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
       return;
     }
   } catch (e) {}
-  var stuck = 0, entries = 0, lastSlotClick = 0;
+  var stuck = 0, entries = 0, lastSlotClick = 0, seenGame = false, startedAt = Date.now();
   var vis = function (id) { var e = document.getElementById(id); return !!e && !e.hidden && !e.classList.contains("hidden") && e.getClientRects().length > 0; };
   var storageChars = function () {
     try { return charactersOf(makeSave(readProgress())); } catch (e) { return []; }
@@ -1000,9 +1004,13 @@ var t=setInterval(function(){try{sync();}catch(e){}if(tries>10)clearInterval(t);
     if (guestPanel && !guestPanel.hidden) { entries++; play.click(); return true; }
     return false;
   };
-  setInterval(function () {
+  var watchdogTimer = setInterval(function () {
     try {
-      if (vis("lobby-ui") || vis("hud")) { stuck = 0; return; }
+      // fix99: once the player has been in town/battle, never touch the
+      // splash again. A laggy transition hiding both for a few seconds
+      // used to resurrect the start page mid-play.
+      if (vis("lobby-ui") || vis("hud")) { seenGame = true; stuck = 0; clearInterval(watchdogTimer); return; }
+      if (seenGame || Date.now() - startedAt > 180000) { clearInterval(watchdogTimer); return; }
       var splash = document.getElementById("splash");
       var play = document.getElementById("sp-play");
       var playReady = !!play && !play.disabled && play.classList.contains("ready");
