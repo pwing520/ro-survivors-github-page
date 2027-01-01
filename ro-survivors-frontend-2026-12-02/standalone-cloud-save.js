@@ -173,9 +173,9 @@ function syncDiag(src, cloudHash, cloudSave, localHash) {
     const local = localHash ?? hashSave(localSave);
     const brief = save => charactersOf(save).map(c => { const cards = Object.values(c.equipped||{}).reduce((n,v)=>n+(v&&Array.isArray(v.cards)?v.cards.filter(Boolean).length:0),0); const tal = Object.values(c.talents||{}).reduce((n,v)=>n+(Number(v)||0),0); return `${c.name||"?"}:spec${c.spec??"-"}/${c.secondarySpec??"-"} tal${tal} cards${cards} sync${c._syncAt||0}`; }).join(" ");
     const meta = readMeta();
-    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(cloudSave ?? localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
-    const b = document.getElementById("ro-fix99-badge")||document.getElementById("ro-fix98-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
-    if (b) b.textContent = `fix99 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(cloudSave ?? localSave)}`;
+    window.__roSyncDiag = { src, at: new Date().toISOString(), local, cloudHash: cloudHash ?? meta.hash ?? null, meta, localBrief: brief(localSave), cloudBrief: cloudSave ? brief(cloudSave) : null };
+    const b = document.getElementById("ro-fix100-badge")||document.getElementById("ro-fix94-badge")||document.getElementById("ro-fix93-badge")||document.getElementById("ro-fix92-badge")||document.getElementById("ro-fix91-badge")||document.getElementById("ro-fix90-badge")||document.getElementById("ro-fix89-badge")||document.getElementById("ro-fix88-badge")||document.getElementById("ro-fix74-badge") || document.getElementById("ro-fix73-badge");
+    if (b) b.textContent = `fix100 L:${local.slice(0, 6)} C:${String(cloudHash ?? meta.hash ?? "?").slice(0, 6)} ${src} ${brief(localSave)}`;
   } catch {}
 }
 function readMeta() {
