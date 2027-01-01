@@ -20,9 +20,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git checkout -B fix/boot-resilient-fix97 origin/main
-          git fetch /tmp/fix97.bundle '+refs/*:refs/bundle/*' || git fetch /tmp/fix97.bundle
-          git cat-file -t f93d8d66
-          git log -1 --format='%H %s' f93d8d66
-          git cherry-pick f93d8d66
+          git fetch /tmp/fix97.bundle HEAD
+          git cat-file -t f93d8d669827318ac4eff2d4a224400d8647ca54
+          git log -1 --format='%H %s' f93d8d669827318ac4eff2d4a224400d8647ca54
+          git cherry-pick f93d8d669827318ac4eff2d4a224400d8647ca54
           git log -1 --format='%H %s'
           git push --force-with-lease origin fix/boot-resilient-fix97
