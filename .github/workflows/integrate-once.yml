@@ -19,10 +19,23 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' || true
+          git fetch origin 1ab07dd034e3cffd29243027ac7a6db23dbd38d7 || true
           git checkout -B fix/boot-resilient-fix97 origin/main
-          git fetch /tmp/fix97.bundle HEAD
-          git cat-file -t f93d8d669827318ac4eff2d4a224400d8647ca54
-          git log -1 --format='%H %s' f93d8d669827318ac4eff2d4a224400d8647ca54
-          git cherry-pick f93d8d669827318ac4eff2d4a224400d8647ca54
+          if git fetch /tmp/fix97.bundle HEAD; then
+            git cherry-pick f93d8d669827318ac4eff2d4a224400d8647ca54
+          else
+            python3 -c "data=open('/tmp/fix97.bundle','rb').read(); i=data.index(b'\n\n'); open('/tmp/fix97.pack','wb').write(data[i+2:])"
+            git unpack-objects -r < /tmp/fix97.pack || git index-pack --stdin --fix-thin < /tmp/fix97.pack
+            git cat-file -t f93d8d669827318ac4eff2d4a224400d8647ca54
+            git log -1 --format='%H %s' f93d8d669827318ac4eff2d4a224400d8647ca54
+            git diff --stat origin/main f93d8d669827318ac4eff2d4a224400d8647ca54^{tree}
+            git diff --binary origin/main f93d8d669827318ac4eff2d4a224400d8647ca54^{tree} > /tmp/fix97.patch
+            test -s /tmp/fix97.patch
+            git apply --index /tmp/fix97.patch
+            git log -1 --format=%B f93d8d669827318ac4eff2d4a224400d8647ca54 > /tmp/fix97.msg
+            GIT_AUTHOR_DATE="$(git log -1 --format=%aI f93d8d669827318ac4eff2d4a224400d8647ca54)" git commit -F /tmp/fix97.msg --author="$(git log -1 --format='%an <%ae>' f93d8d669827318ac4eff2d4a224400d8647ca54)"
+          fi
           git log -1 --format='%H %s'
+          git show --stat HEAD
           git push --force-with-lease origin fix/boot-resilient-fix97
