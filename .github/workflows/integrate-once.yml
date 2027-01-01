@@ -32,7 +32,7 @@ jobs:
             git diff --name-only origin/main $TREE > /tmp/fix97.files
             cat /tmp/fix97.files
             test -s /tmp/fix97.files
-            if grep -vx 'index.html' /tmp/fix97.files; then echo 'unexpected files'; exit 1; fi
+            if grep -v '^ro-survivors-frontend-2026-12-02/' /tmp/fix97.files; then echo 'unexpected files'; exit 1; fi
             python3 - <<'PY'
           import re
           raw=open('/tmp/fix97.commit').read()
