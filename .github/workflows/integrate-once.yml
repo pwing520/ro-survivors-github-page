@@ -16,41 +16,88 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
-      - name: Unbundle chain and apply fix100 tree onto main
+      - name: Reconstruct fix100 diff from pack and cherry-pick onto main
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          extract_pack() {
-            python3 -c 'import sys; d=open(sys.argv[1],"rb").read(); i=d.find(b"\n\nPACK"); sys.stdout.buffer.write(d[i+2:])' "$1" | git index-pack --stdin --fix-thin
-          }
-          for BR in temp-fix98-bundle temp-fix99-bundle temp-fix100-bundle; do
-            git fetch origin "$BR"
-            for F in $(git ls-tree --name-only "origin/$BR" | grep '\.bundle$'); do
-              echo "== $BR $F"
-              git show "origin/$BR:$F" > /tmp/in.bundle
-              git bundle verify /tmp/in.bundle || true
-              git bundle unbundle /tmp/in.bundle || extract_pack /tmp/in.bundle
-            done
-          done
-          COMMIT=$(git rev-parse d5b068fb^{commit})
-          echo "Bundle commit: $COMMIT"
-          git cat-file commit "$COMMIT"
-          TREE=$(git cat-file commit "$COMMIT" | sed -n 's/^tree //p')
-          echo "Tree: $TREE"
-          echo "--- diff main..fix100tree ---"
-          git diff --name-status HEAD "$TREE"
-          git diff --stat HEAD "$TREE"
-          COUNT=$(git diff --name-only HEAD "$TREE" | wc -l)
-          echo "Changed files vs main: $COUNT"
-          test "$COUNT" -le 40
-          test "$COUNT" -ge 1
-          git diff --name-only --diff-filter=D HEAD "$TREE" > /tmp/deleted.txt
-          git checkout "$TREE" -- .
-          while IFS= read -r P; do [ -n "$P" ] && git rm -q --ignore-unmatch -- "$P"; done < /tmp/deleted.txt
-          git diff --cached --stat
-          git cat-file commit "$COMMIT" | sed '1,/^$/d' > /tmp/msg.txt
-          cat /tmp/msg.txt
-          git commit -F /tmp/msg.txt
-          git show -s --format=fuller HEAD
-          git push origin HEAD:refs/heads/fix/festival-cosmetics-fix100
+          git fetch origin temp-fix98-bundle temp-fix99-bundle temp-fix100-bundle
+          cat > /tmp/apply.py <<'PY'
+          import subprocess, os, re, sys
+          def git(*a, inp=None, env=None, check=True):
+              e=dict(os.environ); e.update(env or {})
+              r=subprocess.run(['git']+list(a), input=inp, capture_output=True, env=e)
+              print('+ git', ' '.join(a))
+              if r.stdout: print(r.stdout.decode('utf-8','replace'))
+              if r.stderr: print(r.stderr.decode('utf-8','replace'), file=sys.stderr)
+              if check and r.returncode: raise SystemExit(r.returncode)
+              return r
+          def out(*a, **k): return git(*a, **k).stdout
+          # unbundle fix98/fix99 chain for delta bases
+          for br in ['temp-fix98-bundle','temp-fix99-bundle']:
+              files=out('ls-tree','--name-only','origin/'+br).decode().splitlines()
+              for f in files:
+                  if f.endswith('.bundle'):
+                      data=out('show',f'origin/{br}:{f}')
+                      open('/tmp/in.bundle','wb').write(data)
+                      git('bundle','unbundle','/tmp/in.bundle',check=False)
+          data=out('show','origin/temp-fix100-bundle:fix100-festival-cosmetics.bundle')
+          i=data.find(b'\n\nPACK')
+          assert i>=0
+          open('/tmp/fix100.pack','wb').write(data[i+2:])
+          r=git('index-pack','--fix-thin','/tmp/fix100.pack')
+          m=re.search(rb'pack\t([0-9a-f]{40})', r.stdout) or re.search(rb'([0-9a-f]{40})', r.stdout)
+          packhash=m.group(1).decode()
+          vp=out('verify-pack','-v',f'.git/objects/pack/pack-{packhash}.idx').decode()
+          print(vp)
+          commit=out('rev-parse','d5b068fb^{commit}').decode().strip()
+          raw=out('cat-file','commit',commit).decode()
+          print(raw)
+          tree=re.search(r'^tree ([0-9a-f]{40})',raw,re.M).group(1)
+          msg=raw.split('\n\n',1)[1]
+          blob2path={}
+          for entry in out('ls-tree','-r','-z',tree).split(b'\0'):
+              if not entry: continue
+              meta,path=entry.split(b'\t',1)
+              mode,typ,sha=meta.decode().split()
+              if typ=='blob': blob2path[sha]=(mode,path.decode())
+          changed=[]
+          for line in vp.splitlines():
+              p=line.split()
+              if len(p)>=5 and re.fullmatch(r'[0-9a-f]{40}',p[0]) and p[1]=='blob':
+                  sha=p[0]; base=p[6] if len(p)>=7 and re.fullmatch(r'[0-9a-f]{40}',p[6]) else None
+                  if sha in blob2path:
+                      mode,path=blob2path[sha]
+                      changed.append((path,mode,sha,base))
+          print('CHANGED',changed)
+          assert 1<=len(changed)<=20, len(changed)
+          def build_tree(which):
+              env={'GIT_INDEX_FILE':'/tmp/idx-'+which}
+              if os.path.exists('/tmp/idx-'+which): os.remove('/tmp/idx-'+which)
+              git('read-tree','HEAD',env=env)
+              for path,mode,sha,base in changed:
+                  v=base if which=='base' else sha
+                  if v: git('update-index','--add','--cacheinfo',f'{mode},{v},{path}',env=env)
+                  else: git('update-index','--force-remove','--',path,env=env)
+              return out('write-tree',env=env).decode().strip()
+          base_tree=build_tree('base'); theirs_tree=build_tree('theirs')
+          print('base_tree',base_tree,'theirs_tree',theirs_tree)
+          git('diff','--name-status',base_tree,theirs_tree)
+          git('diff','--stat',base_tree,theirs_tree)
+          syn_base=out('commit-tree',base_tree,'-m','synthetic fix100 parent (reconstructed from bundle pack)').decode().strip()
+          open('/tmp/msg.txt','w').write(msg)
+          syn=out('commit-tree',theirs_tree,'-p',syn_base,'-F','/tmp/msg.txt').decode().strip()
+          print('synthetic',syn_base,syn)
+          git('reset','--hard','HEAD')
+          r=git('cherry-pick','-x','-X','theirs',syn,check=False)
+          if r.returncode:
+              print('Conflict: keeping fix100 version')
+              git('checkout','--theirs','--','.',check=False)
+              git('add','-A')
+              git('cherry-pick','--continue',env={'GIT_EDITOR':'true'})
+          git('show','-s','--format=fuller','HEAD')
+          git('diff','--name-status','HEAD^','HEAD')
+          git('diff','--stat','HEAD^','HEAD')
+          git('push','-f','origin','HEAD:refs/heads/fix/festival-cosmetics-fix100')
+          PY
+          python3 /tmp/apply.py
