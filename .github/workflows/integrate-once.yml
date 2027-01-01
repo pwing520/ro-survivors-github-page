@@ -16,7 +16,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
-      - name: Unbundle chain and cherry-pick fix100 onto main
+      - name: Unbundle chain and apply fix100 tree onto main
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -35,14 +35,18 @@ jobs:
           done
           COMMIT=$(git rev-parse d5b068fb^{commit})
           echo "Bundle commit: $COMMIT"
-          git log -1 --format=fuller "$COMMIT"
-          git diff --stat "$COMMIT^" "$COMMIT"
-          if ! git cherry-pick -x -X theirs "$COMMIT"; then
-            echo "Conflict: keeping fix100 version."
-            git checkout --theirs -- . || true
-            git add -A
-            GIT_EDITOR=true git cherry-pick --continue
-          fi
-          git log -1 --format=fuller
-          git diff --stat HEAD^ HEAD
+          git show -s --format=fuller "$COMMIT"
+          echo "--- diff main..fix100 ---"
+          git diff --name-status HEAD "$COMMIT"
+          git diff --stat HEAD "$COMMIT"
+          echo "--- diff fix99tip..fix100 ---"
+          git diff --stat e94fa4c "$COMMIT" || true
+          COUNT=$(git diff --name-only HEAD "$COMMIT" | wc -l)
+          echo "Changed files vs main: $COUNT"
+          test "$COUNT" -le 40
+          test "$COUNT" -ge 1
+          git checkout "$COMMIT" -- .
+          git diff --cached --stat
+          git commit -C "$COMMIT"
+          git show -s --format=fuller HEAD
           git push origin HEAD:refs/heads/fix/festival-cosmetics-fix100
