@@ -94,7 +94,15 @@ function patchMainBundle(text) {
   text = replaceOnce(text,/import \{ FESTIVALS,/g,"import{ FESTIVALS, FESTIVAL_SCRIPTS,","festival scripts import");
   text = replaceOnce(text,/function sn\(a\)\s*\{\s*const e\s*=\s*pt\[a\]/g,"Object.assign(pt,FESTIVAL_SCRIPTS);function sn(a){const e=pt[a]","register festival scripts");
   // fix93: autoStoreGear definition lost in merge; storeExcess imported unused.
-  text = replaceOnce(text,/function js\(\)\s*\{/g,"function autoStoreGear(stash,characters,released,migrate){const result=storeExcess(kafraStorage,saveKey,stash,wornGear(characters),released,migrate);return !!(result&&result.moved&&result.moved.length);}function js() {","define autoStoreGear");
+  // fix98: fitsOffhand definition also lost in merge (ERR:fitsOffhand is not
+  // defined at boot when a character has a shield equipped, blocking the
+  // main menu). A shield-slot item fits when it is a shield, or a weapon
+  // type the job may wield off-hand (V5/offhandTypes, e.g. assassin dagger).
+  text = replaceOnce(text,/function js\(\)\s*\{/g,"function autoStoreGear(stash,characters,released,migrate){const result=storeExcess(kafraStorage,saveKey,stash,wornGear(characters),released,migrate);return !!(result&&result.moved&&result.moved.length);}function fitsOffhand(character,uid){const item=character&&character.inventory&&character.inventory.find(entry=>entry.uid===uid);const definition=item&&Ae[item.itemId];return !!definition&&(definition.slot===\"shield\"||V5(character.job,definition));}function js() {","define autoStoreGear+fitsOffhand");
+  // fix98: Yo(stash) lost its characters parameter in the merge but still
+  // reads `characters` (callers pass it as the second argument); restore it
+  // with a Tn() fallback so saving/normalizing cannot ReferenceError next.
+  text = replaceOnce(text,/function Yo\(stash\) \{/g,"function Yo(stash,characters){characters=characters??Tn();","Yo characters parameter");
   // Festival balls random 1-3: seasonBall is the single ball-drop entry
   // point (sR maps each festival boss to ball 0/1/2; the rice-cake/
   // spring-rabbit group still yields one award, now of 1-3). Each runBalls
