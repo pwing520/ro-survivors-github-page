@@ -125,11 +125,20 @@ export async function prepareAssets(scene, { manifestUrl, loadTexture, createShe
   const sprites = Object.entries(manifest.sprites);
   let completed = 0;
   await forEachLimited(sprites, 8, async ([id, file]) => {
-    const path = "assets/" + file;
-    const data = await catalog.json(path);
-    const url = path.slice(0, path.lastIndexOf("/") + 1) + data.image;
-    const source = eagerSheet(id) ? await loadTexture(catalog.image(url)) : url;
-    scene.sheets.set(id, createSheet(id, source, data));
+    // fix97: one missing/corrupt sprite sheet must not kill the whole
+    // title-screen load (sp-play stuck on "game could not load"). Keep an
+    // empty sheet for that id and let the game boot; the missing sprite
+    // simply renders nothing until its file is restored.
+    try {
+      const path = "assets/" + file;
+      const data = await catalog.json(path);
+      const url = path.slice(0, path.lastIndexOf("/") + 1) + data.image;
+      const source = eagerSheet(id) ? await loadTexture(catalog.image(url)) : url;
+      scene.sheets.set(id, createSheet(id, source, data));
+    } catch (error) {
+      console.warn("[startup assets] sprite sheet unavailable, continuing:", id, error);
+      try { scene.sheets.set(id, createSheet(id, "", { frames: [], actions: {} })); } catch {}
+    }
     progress?.(++completed / sprites.length);
   });
 
