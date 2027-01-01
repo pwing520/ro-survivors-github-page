@@ -1,0 +1,28 @@
+name: Integrate branches once
+"on":
+  push:
+    branches: [temp-fix97-bundle]
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Cherry-pick fix97 bundle commit
+        run: |
+          set -eux
+          cp fix97-boot-resilient.bundle /tmp/fix97.bundle
+          git bundle list-heads /tmp/fix97.bundle
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B fix/boot-resilient-fix97 origin/main
+          git fetch /tmp/fix97.bundle '+refs/*:refs/bundle/*' || git fetch /tmp/fix97.bundle
+          git cat-file -t f93d8d66
+          git log -1 --format='%H %s' f93d8d66
+          git cherry-pick f93d8d66
+          git log -1 --format='%H %s'
+          git push --force-with-lease origin fix/boot-resilient-fix97
