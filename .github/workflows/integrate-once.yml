@@ -19,9 +19,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin temp-fix98-bundle
           git show origin/temp-fix98-bundle:fix98-fitsoffhand.bundle > /tmp/fix98.bundle
-          git bundle list-heads /tmp/fix98.bundle || true
-          if ! git fetch /tmp/fix98.bundle 'refs/heads/*:refs/tmp/fix98/*' 2>/tmp/fetch.log; then
-            cat /tmp/fetch.log
+          git bundle list-heads /tmp/fix98.bundle
+          COMMIT=$(git bundle list-heads /tmp/fix98.bundle | awk '{print $1; exit}')
+          case "$COMMIT" in 926c9f54*) ;; *) echo "unexpected commit $COMMIT"; exit 1;; esac
+          git fetch /tmp/fix98.bundle '+HEAD:refs/tmp/fix98' || true
+          if ! git cat-file -e "$COMMIT^{commit}" 2>/dev/null; then
+            echo "unpacking pack directly"
             python3 - <<'PY'
           data=open('/tmp/fix98.bundle','rb').read()
           i=data.find(b'PACK')
@@ -29,10 +32,9 @@ jobs:
           open('/tmp/fix98.pack','wb').write(data[i:])
           print('pack offset',i)
           PY
-            git index-pack /tmp/fix98.pack || true
-            ls .git/objects/pack/
+            git index-pack --stdin --fix-thin < /tmp/fix98.pack || git index-pack --stdin < /tmp/fix98.pack
           fi
-          COMMIT=$(git rev-parse 926c9f54^{commit})
+          git cat-file -e "$COMMIT^{commit}"
           echo "commit=$COMMIT"
           git log -1 --format='%H %s' "$COMMIT"
           git checkout -B fix/fitsoffhand-fix98 origin/main
