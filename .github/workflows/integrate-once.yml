@@ -1,0 +1,52 @@
+name: integrate-once-fix98
+on:
+  push:
+    branches: [temp-fix98-bundle]
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Cherry-pick fix98 bundle commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin temp-fix98-bundle
+          git show origin/temp-fix98-bundle:fix98-fitsoffhand.bundle > /tmp/fix98.bundle
+          git bundle list-heads /tmp/fix98.bundle || true
+          if ! git fetch /tmp/fix98.bundle 'refs/heads/*:refs/tmp/fix98/*' 2>/tmp/fetch.log; then
+            cat /tmp/fetch.log
+            python3 - <<'PY'
+          data=open('/tmp/fix98.bundle','rb').read()
+          i=data.find(b'PACK')
+          assert i>=0, 'no PACK'
+          open('/tmp/fix98.pack','wb').write(data[i:])
+          print('pack offset',i)
+          PY
+            git index-pack /tmp/fix98.pack || true
+            ls .git/objects/pack/
+          fi
+          COMMIT=$(git rev-parse 926c9f54^{commit})
+          echo "commit=$COMMIT"
+          git log -1 --format='%H %s' "$COMMIT"
+          git checkout -B fix/fitsoffhand-fix98 origin/main
+          if git cat-file -e "$COMMIT^^{tree}" 2>/dev/null; then
+            echo "changed files:"
+            git diff --name-only "$COMMIT^" "$COMMIT"
+            git cherry-pick -x "$COMMIT"
+          else
+            echo "parent missing, overlay tree diff vs main"
+            git diff --name-only origin/main "$COMMIT" | tee /tmp/changed.txt
+            test "$(wc -l < /tmp/changed.txt)" -le 40
+            git restore --source="$COMMIT" --worktree --staged -- .
+            git commit -m "fix98: fitsoffhand (cherry-pick 926c9f54)"
+          fi
+          git log -1 --format='%H %s'
+          git diff --stat origin/main HEAD
+          git push --force origin HEAD:refs/heads/fix/fitsoffhand-fix98
