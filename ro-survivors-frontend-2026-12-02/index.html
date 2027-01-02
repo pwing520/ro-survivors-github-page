@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
-  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270101fix100","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270101fix100","./cloud-save-sync.js":"./cloud-save-sync.js?v=20270101fix100","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix100","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20270101fix100","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix100","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix100","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20270101fix100" ,"./save-status.js":"./save-status.js?v=20270101fix100","./save-transfer.js":"./save-transfer.js?v=20270101fix100"}}</script>
+  <head><script type="importmap">{"imports":{"./cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270102fix101","../cloud-save.js?v=20261224cloud18":"./cloud-save.js?v=20270102fix101","./cloud-save-sync.js":"./cloud-save-sync.js?v=20270102fix101","./save-slots.js?v=20261224fix48":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224fix48":"./save-storage.js?v=20261224fix49","./save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","./save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","../save-slots.js?v=20261224cloud17":"./save-slots.js?v=20261224fix49","../save-storage.js?v=20261224cloud17":"./save-storage.js?v=20261224fix49","./build/soul_linker-JI7_ZzFw.js":"./build/soul_linker-JI7_ZzFw.js?v=20270102fix101","https://pwing520.github.io/ro-survivors-github-page/build/main-B5fPZH1M.js":"./build/main-B5fPZH1M.js?v=20270102fix101","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix26":"./build/soul_linker-JI7_ZzFw.js?v=20270102fix101","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix27":"./build/soul_linker-JI7_ZzFw.js?v=20270102fix101","https://pwing520.github.io/ro-survivors-github-page/build/soul_linker-JI7_ZzFw.js?v=20261224fix49":"./build/soul_linker-JI7_ZzFw.js?v=20270102fix101" ,"./save-status.js":"./save-status.js?v=20270102fix101","./save-transfer.js":"./save-transfer.js?v=20270102fix101"}}</script>
     <meta charset="UTF-8" />
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
     <meta name="google" content="notranslate" />
@@ -38,9 +38,9 @@
       // load after the main game is idle so they never compete with first load.
       (function () { try{localStorage.removeItem("ro-diag-error")}catch(_){} var __normChars=function(){try{var a=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"null");if(!Array.isArray(a)||!a.length)return;var ch=false;a.forEach(function(c){if(c&&typeof c==="object"&&(!c.look||!c.look.gender)){c.look=Object.assign({gender:"m",hair:1,hairColor:0,cloth:0},c.look||{});ch=true;}});if(ch)localStorage.setItem("ro-survivors.characters.v1",JSON.stringify(a));}catch(_){}};__normChars();var __normTries=0,__normTimer=setInterval(function(){__normTries++;var ok=false;try{var a=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"null");ok=Array.isArray(a)&&a.length>0&&a.every(function(c){return c&&c.look&&c.look.gender})}catch(_){}if(ok||__normTries>20){clearInterval(__normTimer);return}__normChars()},1500); var __diagShow=function(){try{var t=localStorage.getItem("ro-diag-error");if(!document.body)return;t=(t||"(no error)")+" | keys="+Object.keys(localStorage).map(function(k){return k+":"+(localStorage.getItem(k)||"").length}).join(",")+" | res="+performance.getEntriesByType("resource").filter(function(r){return r.name.indexOf("/build/")>0}).map(function(r){return r.name.split("/").pop()+":"+Math.round(r.duration)+"/"+(r.transferSize||0)}).join(",");var d=document.getElementById("ro-diag-fixed")||document.createElement("pre");d.id="ro-diag-fixed";d.style.cssText="position:fixed;left:8px;top:48px;z-index:999999;max-width:92vw;max-height:45vh;overflow:auto;background:#111;color:#0f0;padding:10px;font-size:12px;white-space:pre-wrap";var __cs=[];try{__cs=JSON.parse(localStorage.getItem("ro-survivors.characters.v1")||"[]")}catch(_){}d.textContent="DIAG chars="+(Array.isArray(__cs)?__cs.length:"?")+" look="+(Array.isArray(__cs)?__cs.filter(function(c){return c&&c.look&&c.look.gender}).length:"?")+" | "+t;document.body.appendChild(d);}catch(_){}};if(location.search.indexOf("diag")>=0)setInterval(__diagShow,800);
         ["error","warn"].forEach(function(m){var o=console[m];console[m]=function(){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | CONSOLE "+m+": "+Array.prototype.map.call(arguments,function(a){return String(a&&a.stack||a)}).join(" ").slice(0,500)))}catch(_){}return o.apply(console,arguments);};});window.addEventListener("error",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.error&&e.error.stack||e.message||"").slice(0,600))}catch(_){}});window.addEventListener("unhandledrejection",function(e){try{localStorage.setItem("ro-diag-error",((localStorage.getItem("ro-diag-error")||"")+" | ")+String(e.reason&&e.reason.stack||e.reason||"").slice(0,600))}catch(_){}});var mods = [
-          "./standalone-cloud-save.js?v=20270101fix100",
-          "./standalone-gm.js?v=20270101fix100",
-          "./standalone-grants.js?v=20270101fix100",
+          "./standalone-cloud-save.js?v=20270102fix101",
+          "./standalone-gm.js?v=20270102fix101",
+          "./standalone-grants.js?v=20270102fix101",
           "./standalone-leaderboard.js?v=20261224cloud18",
           "./standalone-trade.js?v=20261224cloud18"
         ];
@@ -187,8 +187,8 @@
       })();
     </script>
     <script type="module" src="./standalone-phone.js"></script>
-    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20270101fix100"></script>
-    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20270101fix100">
+    <script type="module" crossorigin src="./build/main-B5fPZH1M.js?v=20270102fix101"></script>
+    <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js?v=20270102fix101">
     <link rel="modulepreload" crossorigin href="./build/CanvasPool-bLqDWbUq.js">
     <link rel="modulepreload" crossorigin href="./build/TextStyle-CK9MK7vO.js">
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
@@ -206,8 +206,8 @@
     </template>
     <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./cloud-save.css">
-    <link rel="stylesheet" href="./standalone-guilds.css">
     <template data-scene-styles>
+      <link rel="stylesheet" href="./standalone-guilds.css">
       <link rel="stylesheet" href="./standalone-guild-war.css">
       <link rel="stylesheet" href="./standalone-guild-war-history.css">
     </template>
@@ -253,6 +253,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boot-mask.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boss-fury.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-boss-summons.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-card-triggers.js" />
@@ -308,7 +309,6 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-animations.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-damage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-jewels.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-toggle.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-sphinx.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
@@ -817,6 +817,7 @@
         <div class="btn-row pad">
           <button class="ro-btn" id="stg-close">Cerrar</button>
           <span class="spacer"></span>
+          <button type="button" class="ro-btn hidden" id="stg-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn stg-go hidden" id="stg-skip">Saltar historia</button>
           <button class="ro-btn stg-go hidden" id="stg-story">Historia</button>
           <button class="ro-btn stg-go hidden" id="stg-festival">Gacha y colección</button>
@@ -835,6 +836,7 @@
         <div class="btn-row pad">
           <button class="ro-btn" id="sd-close"></button>
           <span class="spacer"></span>
+          <button type="button" class="ro-btn hidden" id="sd-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn primary stg-go" id="sd-go"></button>
         </div>
       </div>
@@ -956,6 +958,7 @@
             <div id="fe-inc" class="fe-tab hidden"></div>
           </div>
           <label class="fe-inc hidden" id="festival-inc"></label>
+          <button type="button" class="ro-btn hidden" id="festival-party"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14q4 1 4 5"/></svg><span>組隊列表</span></button>
           <button class="ro-btn primary fe-play" id="festival-play">Jugar</button>
         </div>
       </div>
@@ -1352,6 +1355,7 @@
       <div class="ro-body"><p role="status"></p></div>
       <div class="btn-row pad">
         <button class="ro-btn" type="button" id="cloud-device-exit"></button>
+        <button class="ro-btn" type="button" id="cloud-device-guest" hidden></button>
         <span class="spacer"></span>
         <button class="ro-btn primary" type="button" id="cloud-device-retry"></button>
         <button class="ro-btn primary" type="button" id="cloud-device-takeover" hidden></button>
@@ -1375,5 +1379,5 @@
     <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant" hidden>PVP 開場配置</button></div>
 
     <!--/email_off-->
-  <div id="ro-fix100-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix100</div><script>window.__roFix="20270101fix100";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
+  <div id="ro-fix101-badge" style="position:fixed;right:6px;bottom:6px;z-index:99999;background:#000a;color:#7f7;padding:2px 6px;font:11px monospace">fix101</div><script>window.__roFix="20270102fix101";if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update())).catch(()=>{})}</script></body>
 </html>

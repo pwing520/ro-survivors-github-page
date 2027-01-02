@@ -2,9 +2,11 @@ import { battleMessage, enterBattle, leaveBattle } from "./standalone-battle-ent
 import { uiText } from "./standalone-ui-text.js";
 import {DUEL_CAPABILITY} from "./standalone-duel-protocol.js";
 import {PVP_RULES_VERSION,PVP_CAPABILITY,PVP_TRIP,currentPvpRoom} from "./standalone-pvp-protocol.js";
-import {PARTY_WORLD_BOSS_STAGE, PARTY_VERSION, PARTY_LIMIT, PARTY_DEFAULT_TRIP, partyText, validRoomCode, validatePartyProfile} from "./standalone-party-protocol.js";
+import {PARTY_WORLD_BOSS_STAGE, PARTY_VERSION, PARTY_LIMIT, partyTripLimit, PARTY_DEFAULT_TRIP, partyText, validRoomCode, validatePartyProfile, validatePartyTrip} from "./standalone-party-protocol.js";
 
 const messages = {
+  application_denied:"隊長已拒絕這次入隊申請。",
+  application_expired:"入隊申請已過期，請重新申請。",
   world_boss_closed:"螞蟻地獄目前未開放，請到特殊副本查看下次討伐時間。",
   shared_boss_closed:"世界王目前未開放，請到特殊副本查看下次討伐時間。",
   shared_boss_full:"世界王的地圖目前坐不下整隊，隊伍尚未進場，請稍後再出發。",
@@ -18,11 +20,16 @@ const messages = {
   pk_arena_mates_gone:"隊友都已離開 PK 場，等全員回來並準備後再一起出發。",
   nobody_hunting:"隊友都已經回來了，全員準備後可以一起出發。",
   member_online:"這位隊友還在線上，無法移出隊伍。", member_gone:"這位隊友已經不在隊伍中。",
+  member_hunting:"這位隊友還在戰場上，無法移出隊伍。",
+  removed:"你已被隊長移出這支隊伍，無法再次加入。",
   hunting:"還有隊友在戰場上，等所有人回來並準備後再出發。",
   full:"房間已滿。", team_full:"這一隊已有兩人，請選擇另一隊。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
   name_taken:"隊伍中已有同名角色，請換一個角色加入。", capacity:"戰鬥服務目前已滿，請稍後再試。", rate:"操作過於頻繁，請稍後再試。",
   party_too_large:"這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。",
   not_ready:"請等候至少兩人加入，並確認所有隊員都已準備。", leader_only:"這個操作需要由隊長執行。",
+  not_open:"這支隊伍的招募狀態或地圖已變更，請從列表重新選擇。",
+  offline:"組隊連線中斷，請在重連後再試。",
+  directory_unsupported:"組隊服務尚未支援開放組隊。",
   quick_unsupported:"戰鬥服務尚未支援快速對戰，請更新服務後再試。",
   quick_party_size:"快速對戰的組隊人數超過上限：1v1 請單人排隊，2v2 最多兩人一起排。",
   quick_same_team:"請先讓兩位隊員在同一隊，再加入 2v2 快速對戰。",
@@ -44,6 +51,27 @@ export function partyServerURL(address) {
   if (url.username || url.password || url.search || url.hash || !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1","localhost"].includes(url.hostname))) throw Error("Invalid party server URL");
   if (!url.pathname.endsWith("/")) url.pathname += "/";
   return url;
+}
+
+const validListingId = id => typeof id==="string" && /^[a-f0-9-]{36}$/.test(id);
+export async function listOpenParties(serverUrl,{stage=null,onSupport,fetchImpl=globalThis.fetch,signal=AbortSignal.timeout(8000)}={}) {
+  const url=new URL("rooms/open",partyServerURL(serverUrl));
+  url.searchParams.set("portraits","1");
+  if(stage)url.searchParams.set("stage",stage);
+  const response=await fetchImpl(url,{credentials:"omit",cache:"no-store",signal});
+  if(!response.ok)throw Error(response.status===404?"directory_unsupported":response.status===429?"rate":"unavailable");
+  const data=await response.json();
+  if(data?.v!==PARTY_VERSION||!Array.isArray(data.rooms))throw Error("upgrade_required");
+  onSupport?.({review:data.review===true});
+  const entries=[];
+  for(const item of data.rooms){
+    const trip=validatePartyTrip(item?.trip),leader=partyText(item?.leader,16);
+    if(!trip||!leader||!validListingId(item.id)||!Number.isInteger(item.size)||item.size<1||item.size>=partyTripLimit(trip))continue;
+    if(stage&&trip.stage!==stage)continue;
+    const looks=Array.isArray(item.looks)?item.looks.slice(0,item.size).map(look=>validatePartyProfile({name:"隊員",look})?.look):[];
+    entries.push({id:item.id,leader,trip,size:item.size,looks,review:item.review===true});
+  }
+  return entries;
 }
 
 // Public town events share one connection. Visitors need no room or credentials.
@@ -149,7 +177,7 @@ function sendBattleData(raw, data) {
   return raw({t:"run", d:tail});
 }
 
-export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,mode="coop",teamSize=2,pvpRules="fair",quick=false,seats=0,requestSignal=null,saved=null,onRoom=()=>{},onStart=()=>{},onHunt=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch,documentImpl=globalThis.document,storage=sessionStore()}) {
+export async function openParty({serverUrl,profile,code=null,rushCode,open=false,review=false,listingId=null,trip=PARTY_DEFAULT_TRIP,mode="coop",teamSize=2,pvpRules="fair",quick=false,seats=0,requestSignal=null,saved=null,onRoom=()=>{},onStart=()=>{},onHunt=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch,documentImpl=globalThis.document,storage=sessionStore()}) {
   const base=partyServerURL(serverUrl), own=validatePartyProfile(profile);
   if(!own)throw Error("bad_request");
   let credentials;
@@ -158,6 +186,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   }else{
     const normalized=code===null?null:String(code).trim().toUpperCase();
     if(normalized!==null&&!validRoomCode(normalized))throw Error("missing");
+    if(listingId!==null&&(!validListingId(listingId)||normalized||quick||mode!=="coop"))throw Error("not_open");
     const requestId=quick?crypto.randomUUID():null;
     let cancellation=null;
     const cancelRequest=()=>{cancellation=fetchImpl(new URL("pvp/quick/cancel",base),{method:"POST",credentials:"omit",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:own,requestId}),signal:AbortSignal.timeout(5000)}).then(r=>r.arrayBuffer()).catch(()=>{});};
@@ -166,12 +195,18 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     if(normalized===null&&mode==="pvp"){
       const health=await fetchImpl(new URL("health",base),{credentials:"omit",signal:requestSignal??AbortSignal.timeout(10000)});
       const available=health.ok?await health.json():{};
+      // An older service would silently create a different room for every player.
+      if(rushCode!==undefined&&available.pvpRoomCodes!==true)throw Error("pvp_upgrade_required");
       if(quick&&available.quickPvp!==true)throw Error("quick_unsupported");
       if(["character","duel"].includes(pvpRules)&&!available.pvpRules?.includes(pvpRules))throw Error("pvp_unsupported");
       if(available.pvpRulesVersion!==PVP_RULES_VERSION||available.pvpStage!==PVP_TRIP.stage)throw Error("pvp_upgrade_required");
     }
-    const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:quick?"pvp/quick":"rooms",base),{
-      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:[DUEL_CAPABILITY,PVP_CAPABILITY,"pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1"],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize,pvpRules,...quick?{requestId}:{}}:seats?{seats}:{}}}),signal:requestSignal??AbortSignal.timeout(15000),
+    const path=listingId?"rooms/open/join":normalized?`rooms/${normalized}/join`:quick?"pvp/quick":"rooms";
+    const details=listingId?{listingId,...review?{apply:true}:{}}:normalized?{}:mode==="pvp"
+      ?{trip,mode,teamSize,pvpRules,rushCode,...quick?{requestId}:{}}
+      :{trip,mode,...seats?{seats}:{},...open?{open:true,review}:{}};
+    const response=await fetchImpl(new URL(path,base),{
+      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:[DUEL_CAPABILITY,PVP_CAPABILITY,"pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1"],profile:own,...details}),signal:requestSignal??AbortSignal.timeout(listingId&&review?35000:15000),
     });
     credentials=await response.json();
     if(!response.ok)throw Error(credentials.error ?? "bad_request");
@@ -184,7 +219,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   let pvpHandler=null,pvpState=null;
   const pvpQueue=[],preparations=new Map();let preparationId=0,desiredPreparation=null;
   // again: the room service can return a finished match to the lobby; afterRun: we asked it to.
-  let again=false,afterRun=false,quickSupport=false,migrating=false,connection="connecting",warKey;
+  let again=false,afterRun=false,quickSupport=false,removalSupport=false,migrating=false,connection="connecting",warKey;
   let room=credentials.room, reconnectDeadline=0,lastPacketAt=Date.now(),pingSentAt=0,reportsAway=false;
   // How long the service holds this slot in a running battle (older services: their one window).
   let hold=30000;
@@ -266,7 +301,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         if(message.dungeon)admission=message.dungeon;
         warKey=message.warKey;
         if(!currentPvpRoom(message.room)){raw({t:"leave"});fatal("pvp_upgrade_required");break;}
-        quickSupport=message.quickPvp===true&&message.pvpRulesVersion===PVP_RULES_VERSION;welcomed=true;retry=500;reconnectDeadline=0;clearTimeout(timeout);again=message.again===true;
+        quickSupport=message.quickPvp===true&&message.pvpRulesVersion===PVP_RULES_VERSION;welcomed=true;retry=500;reconnectDeadline=0;clearTimeout(timeout);again=message.again===true;removalSupport=message.removeOnline===true;
         hold=[message.runReconnectMs,message.reconnectMs].find(value=>Number.isInteger(value)&&value>0)??hold;
         // Before the room update: a member at the gate reports being back from any older hunt.
         if(message.hunt){room=message.room;hunted(message.hunt);}
@@ -338,6 +373,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
       // closes (4002/4003), keeps the slot, so try again with the same token.
       if(migrating){migrating=false;status("connecting");timer=setTimeout(connect,0);return;}
       if(event.code===4001)return fatal("replaced");
+      if(event.code===1008&&event.reason==="removed")return fatal("removed");
       if(event.code===1008||event.code===1009)return fatal("expired");
       if(!reconnectDeadline)reconnectDeadline=Date.now()+25000;
       if(Date.now()>=reconnectDeadline&&!hidden())return fatal("expired");
@@ -369,6 +405,8 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     get dungeonEntry(){return admission;},
     get room(){return room;},get me(){return credentials.mid;},get online(){return online();},get closed(){return closed;},
     get supportsQuick(){return quickSupport;},
+    // Older services only remove members who are offline.
+    get supportsRemoval(){return removalSupport;},
     warParty(){
       if(!online()||!warKey||room.phase!=="lobby"||room.mode==="pvp"||room.quickQueue||room.members.length>PARTY_LIMIT||
          room.members.some(m=>!m.online))return null;
@@ -380,6 +418,8 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     setProfile:value=>raw({t:"profile",profile:value}),
     ready,
     setTrip:trip=>raw({t:"trip",trip}),
+    setOpen:(open,review=false)=>online()&&raw({t:"open",open,review}),
+    admit:(id,accept)=>online()&&raw({t:"admit",id,accept}),
     setTeam:team=>raw({t:"team",team}),
     sendPvp:packet=>online()&&runJoined&&raw(packet),
     preparePvp(preparing,profile=null,editing=preparing){
@@ -408,7 +448,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     huntOver:()=>raw({t:"lobby"}),
     // Back to teammates who are still there: the service answers with a new ticket.
     rejoinHunt:(power=null)=>online()&&raw({t:"rejoin",...power===null?{}:{power}}),
-    removeOffline:mid=>online()&&raw({t:"kick",mid}),
+    removeMember:(mid,present=false)=>online()&&raw({t:"kick",mid,...present?{online:true}:{}}),
     onPvp(handler){pvpHandler=handler;if(pvpState)handler({t:"pvp",d:pvpState});for(const message of pvpQueue.splice(0))handler(message);return ()=>{pvpHandler=null;};},
     start:()=>preparing?(waitingStart=true):raw({t:"start"}),
     say:text=>raw({t:"chat",text:partyText(text,160)}),

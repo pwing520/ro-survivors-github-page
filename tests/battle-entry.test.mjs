@@ -14,9 +14,10 @@ import {createWorldBossArena} from "../server/world-boss-arena.mjs";
 import {createPkArena} from "../server/pk-arena.mjs";
 import {createGuildWar} from "../server/guild-war.mjs";
 import {ARENA_PROTOCOL} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js";
+import {arenaName,mountWorldBossArena} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena.js";
 import {PK_PROTOCOL} from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import {WAR_PROTOCOL,freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
-import {createWorldBossRun,saveWorldBossRewards} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
+import {createWorldBossRun,saveWorldBossRewards,worldBossResultHtml} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
 const host="http://localhost:8214", ip="192.0.2.1";
 const profile={name:"測試玩家",look:{job:"knight",gender:"m",hair:1,hairColor:0,cloth:0,equip:{}}};
@@ -98,7 +99,7 @@ async function service(t,rotation=null) {
   const worldBoss=hunt("dungeon"), sharedBoss=hunt("world");
   const pkArena=createPkArena({now});
   const app=createPartyServer({worldBoss,sharedBoss,sharedBossArena:createWorldBossArena({worldBoss:sharedBoss}),
-    pkArena,rateNow:now,battleEntry:{redeem:async pass=>pass===valid?account:null},
+    pkArena,rateNow:now,trustedProxies:["127.0.0.1"],battleEntry:{redeem:async pass=>pass===valid?account:null},
     guildWar:{arena:createGuildWar({now:()=>1000}),redeem:async token=>passes.delete(token)?{seat:"war-seat",guild:"guild",name:"Guild",emblem:1,entry_seat:account}:null}});
   const url=await app.listen(), sockets=[];
   t.after(async()=>{for(const ws of sockets)ws.terminate();await app.close();if(dir)rmSync(dir,{recursive:true,force:true});});
@@ -189,6 +190,181 @@ test("a support guest with a live Phreeoni heartbeat can claim without damage",a
   const claim={...me,run:helper.run,claimId:"b".repeat(24)};
   assert.equal((await post("world-boss/participation",claim)).status,"granted");
   assert.equal((await post("world-boss/participation",claim)).status,"replayed");
+});
+
+test("a ranked player returning in the same tab waits for the world map before reporting",async t=>{
+  const {url,device,enter,open,post,advance}=await service(t);
+  const d=await device(), {path,boss}=BOSS_MODES.world;
+  const join=a=>open(path,{t:"hello",v:ARENA_PROTOCOL,kind:"anon",id:a.pid,profile,entry:a.entry});
+  const first=await enter(d,"world"), {ws}=await join(first);
+  const who={kind:"anon",id:first.pid,name:profile.name,job:"knight",boss};
+  const hit=await post(path,{...who,entry:first.entry,eventId:first.eventId,run:first.run,seq:1,points:10});
+  assert.equal(hit.me.rank,1);
+  ws.close(1000);
+  await once(ws,"close");
+  await post("battle-entry",{action:"leave",entry:first.entry});
+  const access=await enter(d,"world"), view=await post(path,who);
+  assert.equal(access.pid,first.pid);
+  assert.equal(view.me.rank,1);
+  const reports=[];
+  const run=createWorldBossRun({mode:"world",endpoint:url+"/"+path,access,view,name:who.name,job:who.job,
+    fetchImpl:(url,options)=>{
+      const body=JSON.parse(options.body);
+      if(body.run)reports.push([body.run,body.seq,body.points]);
+      return fetch(url,options);
+    }});
+  // The HTTP requests on a slow phone both complete before the WebSocket hello.
+  await run.flush();
+  await run.flush();
+  assert.equal(run.error,null);
+  assert.deepEqual(reports,[]);
+  const {reply}=await join(access);
+  assert.equal(reply.t,"welcome");
+  await run.arenaJoined(reply.map);
+  assert.deepEqual(reports,[[access.run,1,0]]);
+  advance(2000);
+  run.add(20);
+  await run.flush();
+  assert.equal(run.state.me.points,30);
+  assert.equal(run.sent,20);
+});
+
+for(const mode of ["world","dungeon"])test(mode+" retries a brief network change but distinguishes expiry from replacement",async t=>{
+  const {url,device,enter,open,post,advance}=await service(t);
+  const access=await enter(await device(),mode), {path}=BOSS_MODES[mode];
+  const endpoint=url+"/"+path, view=await (await fetch(endpoint)).json();
+  const reports=[];
+  const run=createWorldBossRun({mode,endpoint,access,view,name:profile.name,job:"knight",
+    fetchImpl:(url,options)=>{
+      reports.push(options.body);
+      if(reports.length===1)options.headers["x-forwarded-for"]=ip;
+      return fetch(url,options);
+    }});
+  let socket;
+  if(mode==="world"){
+    const {reply,ws}=await open(path,{t:"hello",v:ARENA_PROTOCOL,kind:"anon",id:access.pid,profile,entry:access.entry});
+    await run.arenaJoined(reply.map);
+    socket=ws;
+  }
+  run.add(10);
+  await run.flush();
+  assert.equal(run.expired,false);
+  assert.equal(run.outstanding,10);
+  assert.equal(run.sent,0);
+  await run.flush();
+  assert.equal(reports[0],reports[1]);
+  assert.equal(run.state.me.points,10);
+  assert.equal(run.sent,10);
+  assert.equal(run.error,null);
+  if(socket){
+    socket.close();
+    await once(socket,"close");
+    await post("battle-entry",{action:"leave",entry:access.entry});
+  }else advance(61000);
+  run.add(15);
+  await run.flush();
+  await run.flush();
+  assert.equal(run.expired,true);
+  assert.equal(run.replaced,false);
+  assert.equal(run.joined,false);
+  await run.settle();
+  assert.equal(reports.length,4);
+  const html=worldBossResultHtml(run,(es,en,zh)=>zh);
+  assert.match(html,/參戰資格.*重新進場/);
+  assert.doesNotMatch(html,/另一個視窗|另一場計點|暫不發放獎品|服務暫時無法使用/);
+});
+
+async function joinMap(t,WebSocketImpl,look=profile.look) {
+  const {url,device,enter}=await service(t);
+  const access=await enter(await device(),"world"), endpoint=url+"/shared-boss";
+  const run=createWorldBossRun({mode:"world",endpoint,access,name:profile.name,job:"knight"});
+  globalThis.document={body:{append(){}},createElement:()=>({setAttribute(){},remove(){}})};
+  t.after(()=>{delete globalThis.document;});
+  const game={time:10,state:"playing",player:{x:100,y:100},hp:1,stats:{maxHp:1},onSkillCast(){},events:{onBosses(){}}};
+  const native={face:()=>0,act:weapon=>weapon};
+  const arena=mountWorldBossArena({game,run,endpoint,boss:{},look,native,WebSocketImpl,touch:true});
+  t.after(()=>arena.destroy());
+  const until=async check=>{
+    const deadline=Date.now()+6000;
+    while(!check()){
+      assert.ok(Date.now()<deadline,"map did not reach the expected state");
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+  };
+  return {arena,run,game,until};
+}
+
+test("world map names fit the party protocol after normalization without splitting a character",()=>{
+  const name="王".repeat(15)+"𠮷";
+  assert.equal(arenaName(name),name);
+  assert.equal(arenaName("\u110b\u1175"),"Hunter 이");
+  assert.equal(arenaName(profile.name),profile.name);
+});
+
+test("a solo hunter can enter with a stale equipment ID and skip an unsupported visual effect",async t=>{
+  const messages=[];
+  class SoloSocket extends WebSocket {
+    constructor(url){super(url,{origin:host});}
+    send(data){
+      if(typeof data==="string")messages.push(JSON.parse(data));
+      super.send(data);
+    }
+  }
+  const look={...profile.look,equip:{weapon:0}};
+  const {arena,game,until}=await joinMap(t,SoloSocket,look);
+  await until(arena.live);
+  assert.deepEqual(messages.map(m=>m.profile),[profile]);
+  assert.equal(look.equip.weapon,0,"saved equipment is unchanged");
+  game.onSkillCast(["unknown!",1,0]);
+  game.onSkillCast(["bash",1,"m"]);
+  arena.update(0);
+  assert.deepEqual(messages.at(-1),{t:"acts",a:[["bash",1,"m"]]});
+});
+
+for(const refusesBasic of [false,true]) test(refusesBasic
+  ? "a second profile refusal ends the attempt without a false reconnect countdown"
+  : "a refused appearance can rejoin with the same ticket and a basic look",async t=>{
+  const hellos=[];
+  class OlderServiceSocket extends WebSocket {
+    constructor(url){super(url,{origin:host});}
+    send(data){
+      const hello=JSON.parse(data);
+      hellos.push(hello);
+      // Simulate a stricter service by presenting a pet it cannot accept.
+      if(hello.profile.look.pet || refusesBasic)
+        return super.send(JSON.stringify({...hello,profile:{...hello.profile,look:{...hello.profile.look,pet:"invalid!"}}}));
+      super.send(data);
+    }
+  }
+  const {arena,run,until}=await joinMap(t,OlderServiceSocket,{...profile.look,pet:"poring"});
+  await until(refusesBasic?arena.failed:arena.live);
+  assert.equal(hellos.length,2);
+  assert.deepEqual(hellos[1],{...hellos[0],profile});
+  assert.equal(hellos[1].entry,run.entry);
+  assert.equal(arena.failed(),refusesBasic?"bad_request":null);
+  assert.equal(arena.holding(),false);
+});
+
+test("a phone can retry a refused map connection once with its original ticket",async t=>{
+  const sockets=[];
+  class PhoneSocket extends WebSocket {
+    constructor(url){
+      super(url,{origin:host,headers:sockets.length===1?{}:{"x-forwarded-for":ip}});
+      sockets.push(this);
+    }
+  }
+  const {arena,run,until}=await joinMap(t,PhoneSocket);
+  await until(arena.live);
+  assert.equal(sockets.length,2);
+  assert.equal(run.expired,false);
+  // After a successful welcome the next outage gets its own single retry.
+  sockets[1].terminate();
+  await until(arena.failed);
+  assert.equal(sockets.length,4);
+  assert.equal(arena.failed(),"battle_expired");
+  assert.equal(run.expired,true);
+  assert.equal(run.replaced,false);
+  assert.equal(arena.holding(),false);
 });
 
 test("The world boss requires a live map seat, supports reconnect and never broadcasts its proof",async t=>{
@@ -337,7 +513,7 @@ test("after a reload the page gives its old guild seat back before asking for a 
   tab.removeItem("ro-survivors.battle-seat.v1");
   await assert.rejects(enterBattle(base,"guild",{}),/battle_device/,"another tab still has to wait");
   tab.setItem("ro-survivors.battle-seat.v1",two.entry);
-  leaveBattle(base,two.entry);
+  await leaveBattle(base,two.entry);
   assert.equal(tab.getItem("ro-survivors.battle-seat.v1"),null);
 });
 

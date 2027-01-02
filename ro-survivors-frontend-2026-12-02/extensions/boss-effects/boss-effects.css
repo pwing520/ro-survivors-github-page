@@ -1,0 +1,13 @@
+.boss-effects { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-top:5px; }
+.boss-effects span {
+  padding:1px 8px 2px; border-radius:9px; background:#1b2547d9; color:#fff; border:1px solid #fff6;
+  font-size:var(--fs-sm); font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.boss-effects [data-effect=burn] { border-color:#ff9a4d; }
+.boss-effects [data-effect=bleed] { border-color:#ff6b78; }
+.boss-effects [data-effect=poison] { border-color:#c084f5; }
+#dark-lord-raid > .boss-effects { flex-wrap:wrap; justify-content:center; gap:4px; }
+/* On a narrow portrait screen the party's buffs sit right below the raid panel. */
+@media (orientation:portrait) and (max-width:720px) {
+  #hud:has(#dark-lord-raid > .boss-effects):has(#run-party.raid-compact) > #buffs { top:calc(var(--raid-top) + 80px); }
+}

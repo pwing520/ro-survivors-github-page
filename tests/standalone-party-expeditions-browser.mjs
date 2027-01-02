@@ -373,6 +373,7 @@ try{
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),args:["--enable-unsafe-swiftshader","--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
   const leader=await player("遠征隊長"),mate=await player("遠征隊員");
   await open(leader);await action(leader,"create").click();
+  await action(leader,"confirm").click();
   const code=await leader.locator("#party-current-code").inputValue();
   await open(mate);await mate.locator(".party-more summary").click();
   await mate.locator("#party-room-code").fill(code);await action(mate,"join").click();
