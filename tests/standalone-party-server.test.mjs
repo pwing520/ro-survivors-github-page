@@ -37,6 +37,64 @@ async function connect(base,credentials,options={}){
   return {ws,messages,next,send:value=>ws.send(JSON.stringify(value))};
 }
 
+async function directory(base){
+  const response=await fetch(base+"/rooms/open");
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  return (await response.json()).rooms;
+}
+
+test("only a leader can publish a lobby, and old listings cannot bypass closing or a trip change",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const join=(listingId,name)=>request(base,"/rooms/open/join",{listingId,profile:profile(name)});
+  const owner=await request(base,"/rooms",{profile:profile("甲")});
+  const a=await connect(base,owner);
+  assert.equal(owner.room.open,false);
+  assert.deepEqual(await directory(base),[]);
+  assert.equal((await join(owner.room.id,"乙")).error,"not_open");
+  assert.equal((await request(base,"/rooms",{profile:profile("丙"),open:"yes"})).error,"bad_request");
+  assert.equal((await request(base,"/rooms",{profile:profile("丙"),mode:"pvp",open:true})).error,"bad_request");
+  const publish=async open=>{
+    const update=a.next(m=>m.t==="room"&&m.room.open===open);
+    a.send({t:"open",open});return (await update).room;
+  };
+  await publish(true);
+  const entries=await directory(base),id=entries[0].id;
+  assert.notEqual(id,owner.room.id);
+  assert.notEqual(id,owner.code);
+  assert.deepEqual(entries,[{id,leader:"玩家甲",size:1,trip:owner.room.trip}]);
+  await publish(false);
+  assert.deepEqual(await directory(base),[]);
+  assert.equal((await join(id,"乙")).error,"not_open");
+  const mate=await request(base,`/rooms/${owner.code}/join`,{profile:profile("乙")});
+  const b=await connect(base,mate);
+  const denied=b.next(m=>m.t==="error");b.send({t:"open",open:true});
+  assert.equal((await denied).error,"leader_only");
+  const ready=a.next(m=>m.t==="room"&&m.room.members[1]?.ready);
+  b.send({t:"ready",ready:true});await ready;
+  assert.equal((await publish(true)).members[1].ready,true);
+  const [reopened]=await directory(base);
+  assert.notEqual(reopened.id,id);
+  assert.equal(reopened.size,2);
+  const moved=a.next(m=>m.t==="room"&&m.room.trip.stage==="sewer");
+  a.send({t:"trip",trip:{...owner.room.trip,stage:"sewer"}});await moved;
+  assert.equal((await join(reopened.id,"丙")).error,"not_open");
+  const [current]=await directory(base);
+  assert.equal(current.trip.stage,"sewer");
+  assert.equal((await join(current.id,"甲")).error,"name_taken");
+  const attempts=await Promise.all(["丙","丁"].map(name=>join(current.id,name)));
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[201,409]);
+  assert.deepEqual(await directory(base),[]);
+  const c=await connect(base,attempts.find(r=>r.status===201));
+  const left=a.next(m=>m.t==="room"&&m.room.members.length===2);
+  c.send({t:"leave"});await left;
+  assert.equal((await directory(base))[0].size,2);
+  const promoted=b.next(m=>m.t==="room"&&m.room.leader===mate.mid);
+  a.send({t:"leave"});
+  assert.equal((await promoted).room.open,false);
+  assert.deepEqual(await directory(base),[]);
+});
+
 test("town counts only live battle participants, including after reconnect and before returning from results",async t=>{
   const app=createPartyServer(),base=await app.listen();
   t.after(()=>app.close());
@@ -61,18 +119,39 @@ test("town counts only live battle participants, including after reconnect and b
       return;
     }
   }
+  // A second room in the lobby must not contribute to the battle total.
+  const waiting=await request(base,"/rooms",{profile:profile("候補")});
+  const checkRoom=async(phase,onlineCount,battleCount)=>{
+    const health=await (await fetch(base+"/health")).json();
+    assert.equal(health.rooms,2);
+    assert.equal(health.battleCount,battleCount);
+    const room=health.roomDetails.find(r=>r.id===owner.room.id);
+    assert.equal(room.phase,phase);
+    assert.equal(room.memberCount,2);
+    assert.equal(room.onlineCount,onlineCount);
+    assert.equal(room.battleCount,battleCount);
+    const idle=health.roomDetails.find(r=>r.id===waiting.room.id);
+    assert.deepEqual([idle.phase,idle.memberCount,idle.onlineCount,idle.battleCount],["lobby",1,0,0]);
+  };
   await expectCount(0);
+  await checkRoom("lobby",2,0);
   for(const [peer,mid] of [[a,1],[b,2]]){
     const ready=peer.next(m=>m.t==="room"&&m.room.members.some(x=>x.mid===mid&&x.ready));
     peer.send({t:"ready",ready:true});await ready;
   }
   const started=b.next(m=>m.t==="start");a.send({t:"start"});await started;
   const enter=async peer=>{const joined=peer.next(m=>m.t==="runWelcome");peer.send({t:"runReady"});await joined;};
-  await enter(a);await expectCount(1);
-  await enter(b);await expectCount(2);
-  b.ws.close();await expectCount(1);
+  await checkRoom("running",2,0);
+  await enter(a);await expectCount(1);await checkRoom("running",2,1);
+  await enter(b);await expectCount(2);await checkRoom("running",2,2);
+  b.ws.close();await expectCount(1);await checkRoom("running",1,1);
   const rejoined=await join(mate);await enter(rejoined);await expectCount(2);
+  await checkRoom("running",2,2);
   a.send({t:"run",d:{k:"over",win:true}});await expectCount(0);
+  await checkRoom("finished",2,0);
+  const returned=rejoined.next(m=>m.t==="room"&&m.room.phase==="lobby");
+  a.send({t:"lobby"});await returned;
+  await checkRoom("lobby",2,0);
   await reader.cancel();
 });
 
@@ -80,19 +159,19 @@ test("health lists independent monitoring IDs, UTC creation times and fresh ages
   const start=Date.parse("2026-12-09T00:00:00Z");let at=start;
   const app=createPartyServer({now:()=>at}),base=await app.listen();t.after(()=>app.close());
   const health=async()=>{const response=await fetch(base+"/health");assert.equal(response.headers.get("cache-control"),"no-store");return response.json();};
-  const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
+  const empty=await health();assert.equal(empty.rooms,0);assert.equal(empty.battleCount,0);assert.deepEqual(empty.roomDetails,[]);
   const first=await request(base,"/rooms",{profile:profile("監測甲")});
   const initial=(await health()).roomDetails[0];
   assert.equal(initial.id,first.room.id);
   assert.equal(typeof initial.id,"string");assert.ok(initial.id.length>6);assert.notEqual(initial.id,first.code);
-  assert.deepEqual(Object.keys(initial).sort(),["ageSeconds","createdAt","id"]);
+  assert.deepEqual(Object.keys(initial).sort(),["ageSeconds","battleCount","createdAt","id","memberCount","onlineCount","phase"]);
   assert.equal(initial.createdAt,new Date(start).toISOString());assert.equal(initial.ageSeconds,0);
   at+=4500;const second=await request(base,"/rooms",{profile:profile("監測乙")});at+=5500;
   const snapshot=await health();assert.equal(snapshot.rooms,2);assert.equal(snapshot.roomDetails.length,2);
   assert.deepEqual(snapshot.roomDetails[0],{...initial,ageSeconds:10});
   assert.notEqual(snapshot.roomDetails[1].id,initial.id);
   assert.equal(snapshot.roomDetails[1].createdAt,new Date(start+4500).toISOString());assert.equal(snapshot.roomDetails[1].ageSeconds,5);
-  for(const detail of snapshot.roomDetails)assert.deepEqual(Object.keys(detail).sort(),["ageSeconds","createdAt","id"]);
+  for(const detail of snapshot.roomDetails)assert.deepEqual(Object.keys(detail).sort(),["ageSeconds","battleCount","createdAt","id","memberCount","onlineCount","phase"]);
   const serialized=JSON.stringify(snapshot);
   for(const secret of [first.token,second.token,first.room.members[0].name,second.room.members[0].name])assert.equal(serialized.includes(secret),false);
   assert.equal((await request(base,`/rooms/${initial.id}/join`,{profile:profile("不可用監測碼加入")})).status,404);
@@ -112,7 +191,7 @@ test("a room keeps its monitoring identity through membership changes and disapp
   const handedOff=b.next(message=>message.t==="room"&&message.room.leader===joined.mid);a.send({t:"leave"});await handedOff;
   const remaining=await health();assert.equal(remaining.rooms,1);assert.deepEqual(remaining.roomDetails,[{...initial,ageSeconds:3}]);
   const left=new Promise(resolve=>b.ws.once("close",resolve));b.send({t:"leave"});await left;
-  const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
+  const empty=await health();assert.equal(empty.rooms,0);assert.equal(empty.battleCount,0);assert.deepEqual(empty.roomDetails,[]);
 });
 
 test("a dungeon boss target cannot launch after the hunt ends while players ready up",async t=>{
@@ -521,6 +600,34 @@ test("Caddy clients have separate room request and world boss stream limits", as
   }
 });
 
+test("the leader can remove a member who is online, and that character cannot come back",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const owner=await request(base,"/rooms",{profile:profile("甲"),open:true,v:PARTY_VERSION}),people=[owner];
+  for(const name of ["乙","丙"])people.push(await request(base,`/rooms/${owner.code}/join`,{profile:profile(name)}));
+  const peers=[];for(const {code,mid,token} of people)peers.push(await connect(base,{code,mid,token}));
+  const [a,b,c]=peers,refused=async(peer,packet)=>{const error=peer.next(m=>m.t==="error");peer.send(packet);return (await error).error;};
+  assert.equal(a.messages.find(m=>m.t==="welcome").removeOnline,true);
+  assert.equal(await refused(b,{t:"kick",mid:3,online:true}),"leader_only");
+  assert.equal(await refused(a,{t:"kick",mid:1,online:true}),"member_online","not yourself");
+  assert.equal(await refused(a,{t:"kick",mid:3}),"member_online","they came back before an offline removal arrived");
+  const closed=new Promise(resolve=>c.ws.once("close",(code,reason)=>resolve([code,String(reason)])));
+  const left=b.next(m=>m.t==="room"&&m.room.members.length===2);
+  a.send({t:"kick",mid:3,online:true});
+  // A packet sent before the page hears about it changes nothing.
+  c.send({t:"chat",text:"還在嗎"});
+  assert.deepEqual((await left).room.members.map(m=>m.mid),[1,2]);
+  assert.deepEqual(await closed,[1008,"removed"]);
+  assert.equal(b.messages.some(m=>m.t==="chat"),false);
+  const join=(path,name,more={})=>fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:profile(name),...more})}).then(async r=>[r.status,(await r.json()).error]);
+  const {listingId}=(await left).room;
+  assert.deepEqual(await join(`/rooms/${owner.code}/join`,"丙"),[403,"removed"]);
+  assert.deepEqual(await join("/rooms/open/join","丙",{listingId}),[403,"removed"]);
+  // Someone else takes the seat, and the removed character is free to join another party.
+  assert.deepEqual(await join(`/rooms/${owner.code}/join`,"丁"),[201,undefined]);
+  const other=await request(base,"/rooms",{profile:profile("戊")});
+  assert.deepEqual(await join(`/rooms/${other.code}/join`,"丙"),[201,undefined]);
+});
+
 test("an offline member can be removed at once, but not while they still fight on the shared map",async t=>{
   const boss=createWorldBoss({mode:"world",times:"always",minutes:60}),arena=createWorldBossArena({worldBoss:boss});
   const app=createPartyServer({sharedBoss:boss,sharedBossArena:arena}),base=await app.listen();t.after(()=>app.close());
@@ -539,6 +646,7 @@ test("an offline member can be removed at once, but not while they still fight o
   await settled(a,room=>room.members.every(m=>m.ready));a.send({t:"start"});
   const tickets=(await Promise.all(hunts)).map(m=>m.hunt.ticket);
   const player=arena.join({key:"anon:c",token:tickets[2],profile:profile("丙"),send(){},close(){}}).player;
+  assert.equal(await refused(a,{t:"kick",mid:3,online:true}),"member_hunting");
   // Only the party connection dropped: they are still on the map.
   c.ws.terminate();await settled(a,room=>online(room,3)===false);
   assert.equal(await refused(a,{t:"kick",mid:3}),"member_online");

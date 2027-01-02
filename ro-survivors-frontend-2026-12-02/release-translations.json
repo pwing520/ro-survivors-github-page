@@ -1,4 +1,122 @@
 {
+  "2.18.1": {
+    "en": [
+      "[New] When you rent Sleipnir, you leave a trail of feathers as you move. If you rent Mjolnir on a character outside the Swordsman, Acolyte or Merchant job lines, you keep your usual weapon and the hammer floats beside you.",
+      "[Change] The Chronicler of Deeds now offers one more level each for Reroll deck, Reroll card, Banish, Banish card improvement and Focus. Each perk you upgrade gets one extra use per run.",
+      "[Fix] You stay ready when you open the character window or talk to the Expedition Captain, and when the party leader selects the same settings again. If you briefly lose connection, your ready status is restored when you reconnect as long as the party’s objective hasn’t changed.",
+      "[Fix] Fixed an issue that could leave your old slot reserved when you challenged a World Boss again after dying.",
+      "[Fix] The Swordsman talents Wall and Last Breath now appear on the buff bar with their own icons and names.",
+      "[Fix] Fixed an issue that could make your character stop on the way to an NPC at low frame rates."
+    ],
+    "es": [
+      "[Nuevo] Al alquilar Sleipnir, dejas un rastro de plumas al moverte. Si tu personaje no pertenece a las ramas de Espadachín, Acólito o Mercader, al alquilar Mjolnir conservas tu arma habitual y el martillo flota a tu lado.",
+      "[Cambio] El Cronista de hazañas ofrece un nivel más de «Reroll deck», «Reroll card», «Banish», «Banish card improvement» y «Focus». Cada opción que mejores se podrá usar una vez más por partida.",
+      "[Arreglo] Ya no pierdes el estado de preparado si abres la ventana del personaje, hablas con el Capitán de expedición o el líder del grupo vuelve a elegir los mismos ajustes. Tras una breve desconexión, recuperas ese estado al reconectarte si el objetivo del grupo no ha cambiado.",
+      "[Arreglo] Se corrigió un error que podía dejar tu plaza anterior reservada al volver a desafiar al jefe mundial tras morir.",
+      "[Arreglo] Los talentos de Espadachín «Muro» y «Último aliento» ahora aparecen en la barra de efectos con sus propios iconos y nombres.",
+      "[Arreglo] Se corrigió un error que podía hacer que tu personaje se detuviera de camino a un NPC cuando la tasa de fotogramas era baja."
+    ],
+    "pt-BR": [
+      "[Novo] Ao alugar Sleipnir, você deixa um rastro de penas ao se mover. Ao alugar Mjolnir, você mantém sua arma habitual e o martelo flutua ao seu lado. Esse efeito não se aplica a Espadachins, Noviços, Mercadores e suas evoluções.",
+      "[Ajuste] O Cronista de Feitos agora oferece mais um nível de “Reroll deck”, “Reroll card”, “Banish”, “Banish card improvement” e “Focus”. Cada opção aprimorada pode ser usada mais uma vez por partida.",
+      "[Correção] Você continua pronto ao abrir a janela do personagem, ao falar com o Capitão da Expedição ou quando o líder do grupo seleciona as mesmas configurações de novo. Após uma breve desconexão, você volta a ficar pronto ao se reconectar se o objetivo do grupo não mudou.",
+      "[Correção] Corrigido um problema que podia deixar sua vaga anterior reservada ao enfrentar o chefe mundial de novo após morrer.",
+      "[Correção] Os talentos de Espadachim “Muralha” e “Último Suspiro” agora aparecem na barra de efeitos com seus próprios ícones e nomes.",
+      "[Correção] Corrigido um problema que podia fazer o personagem parar no caminho até um NPC quando a taxa de quadros estava baixa."
+    ],
+    "ja": [
+      "[新規] アーティファクトの演出　スレイプニールをレンタルすると、移動した跡に羽が残ります。ソードマン・アコライト・マーチャント系以外の職業でミョルニールをレンタルすると、元の武器を装備したまま、ハンマーがキャラクターの横に浮かびます。",
+      "[調整] 偉業の記録者　「リロール(全体)」「リロール(1枚)」「除外」「強化除外」「フォーカス」をそれぞれもう一段階強化できます。強化した項目は、ランごとに使える回数が一回増えます。",
+      "[修正] パーティの準備　キャラクター画面を開いたり、遠征隊長と話したりしても、準備完了の状態が解除されなくなりました。リーダーが同じ設定を選び直した場合も同様です。短時間の切断後は、パーティの目標が変わっていなければ再接続時に自動で準備完了に戻ります。",
+      "[修正] ワールドボス　戦闘不能後に再挑戦した際、前回の参加枠が解放されないことがある不具合を修正しました。",
+      "[修正] ソードマンのタレント　「壁」と「最後の息」のバフにそれぞれ専用のアイコンと名前を表示します。",
+      "[修正] キャラクターの移動　フレームレートが低いときに、NPCへ向かう途中で立ち止まってしまう不具合を修正しました。"
+    ]
+  },
+  "2.18.0": {
+    "en": [
+      "[New] When you sign in, your Kafra presets sync with your cloud save.",
+      "[New] The boss HP bar now shows the remaining burn damage, bleed damage per second and poison stacks from your attacks.",
+      "[New] To prevent botting, you may see an image check before entering consecutive World Boss or Dungeon Boss battles. Select the 2 matching tiles out of 9 to enter.",
+      "[Change] Asura Strike now deals much more base damage. The skill name appears one character at a time above your head as you cast.",
+      "[Change] Magnus Exorcismus has new visual effects and lasts longer. Each wave now splits its damage evenly across 4 hits. Total damage stays the same.",
+      "[Change] Trigger effects for 22 cards now work in Guild War and the PK Arena. Each hit of Storm Gust has a chance to freeze opponents for 1.5 seconds.",
+      "[Improvement] The party interface is now easier to use.",
+      "[Improvement] The South Gate interface is now easier to use on mobile.",
+      "[Improvement] When dodge or damage reduction exceeds its cap, Status and Run stats show the uncapped total in parentheses.",
+      "[Improvement] Guild chat shows the name each member set in Friends. Players without a name and former members appear by player ID.",
+      "[Improvement] Ground casting circles, Arrow Rain’s area indicator and meteor landing markers now match the hit area more closely. The actual range is unchanged.",
+      "[Improvement] Turning off battle effects now stops the game from processing hidden skill animations, reducing the load on your device."
+    ],
+    "es": [
+      "[Nuevo] Al iniciar sesión, tus presets de Kafra se sincronizan con tu partida guardada en la nube.",
+      "[Nuevo] La barra de HP del jefe muestra el daño de quemadura que te queda por infligir, el daño de sangrado por segundo y las acumulaciones de veneno que has aplicado.",
+      "[Nuevo] Para evitar el uso de bots, si luchas varias veces seguidas contra el jefe mundial o el jefe de mazmorra, puede aparecer una prueba de imágenes antes de entrar. Elige las 2 casillas indicadas de las 9 para entrar.",
+      "[Cambio] El daño base de Golpe Asura aumenta considerablemente. El nombre de la habilidad aparece carácter a carácter sobre tu cabeza mientras la lanzas.",
+      "[Cambio] Magnus Exorcismus tiene nuevos efectos visuales y dura más. El daño de cada oleada se reparte a partes iguales entre 4 golpes. El daño total no cambia.",
+      "[Cambio] Ya se activan los efectos de 22 cartas en la guerra de gremios y la Arena PK. Cada golpe de Ráfaga de tormenta puede congelar al rival durante 1,5 segundos.",
+      "[Mejora] Se ha mejorado la interfaz de grupo.",
+      "[Mejora] Se ha mejorado la interfaz de la Puerta Sur en móviles.",
+      "[Mejora] Cuando la evasión o la reducción de daño supera su límite, «Estado» y «Estadísticas de la partida» muestran entre paréntesis el total antes de aplicar el límite.",
+      "[Mejora] El chat del gremio muestra el nombre que cada miembro eligió en «Amigos». Si no tiene nombre o ha dejado el gremio, se muestra su ID de jugador.",
+      "[Mejora] Los círculos de lanzamiento en el suelo, el indicador de Aguacero de flechas y las marcas de caída de los meteoritos se ajustan mejor al área de impacto. El alcance real no cambia.",
+      "[Mejora] Al desactivar los efectos de combate, el juego deja de procesar las animaciones de habilidades que no se ven, lo que reduce la carga del dispositivo."
+    ],
+    "pt-BR": [
+      "[Novo] Ao entrar no jogo, seus presets da Kafra são sincronizados com a partida salva na nuvem.",
+      "[Novo] A barra de HP do chefe mostra o dano restante de queimadura, o dano de sangramento por segundo e as cargas de veneno dos seus ataques.",
+      "[Novo] Para evitar o uso de bots, ao enfrentar o chefe mundial ou o chefe de masmorra várias vezes seguidas, você pode receber uma verificação por imagens antes de entrar. Escolha as 2 imagens indicadas entre as 9 para entrar.",
+      "[Ajuste] O dano base do Punho Supremo de Asura aumentou bastante. O nome da habilidade aparece sobre sua cabeça, um caractere por vez, durante a conjuração.",
+      "[Ajuste] Magnus Exorcismus ganhou novos efeitos visuais e dura mais. O dano de cada onda é dividido igualmente entre 4 golpes. O dano total continua o mesmo.",
+      "[Ajuste] Os efeitos de 22 cartas agora podem ser ativados na guerra de guildas e na Arena PK. Cada acerto de Nevasca tem chance de congelar o adversário por 1,5 segundo.",
+      "[Melhoria] A interface de grupo foi aprimorada.",
+      "[Melhoria] A interface do Portão Sul foi aprimorada no celular.",
+      "[Melhoria] Quando a esquiva ou a redução de dano ultrapassa o limite, “Status” e “Atributos da partida” mostram entre parênteses o total antes da aplicação do limite.",
+      "[Melhoria] O chat da guilda mostra o nome que cada membro definiu em “Amigos”. Se o jogador não definiu um nome ou saiu da guilda, aparece o ID dele.",
+      "[Melhoria] Os círculos de conjuração no chão, o indicador de área da Chuva de Setas e as marcas de queda dos meteoros refletem melhor a área de acerto. O alcance real não mudou.",
+      "[Melhoria] Ao desligar os efeitos de batalha, o jogo deixa de processar as animações de habilidades que não aparecem na tela, reduzindo a carga no dispositivo."
+    ],
+    "ja": [
+      "[新規] カプラのプリセット　ログインするとクラウドセーブと同期されます。",
+      "[新規] ボスのHPバー　自分が与えた燃焼の残りダメージ、出血の秒間ダメージ、毒の重複数を確認できます。",
+      "[新規] 出撃確認　自動操作を防ぐため、ワールドボスやダンジョンボスに続けて挑むと、入場前に画像問題が出ることがあります。9マスのうち指定された2マスを選ぶと入場できます。",
+      "[調整] 阿修羅覇凰拳　基本ダメージが大幅に上がりました。詠唱に合わせて頭上に技名が一文字ずつ現れます。",
+      "[調整] マグヌスエクソシズム　エフェクトを変更し、持続時間を延ばしました。各波のダメージを4ヒットに均等に分けます。総ダメージは変わりません。",
+      "[調整] ギルド戦とPKアリーナ　カード22種の効果が発動するようになりました。ストームガストはヒットするたびに一定の確率で相手を1.5秒間凍結させます。",
+      "[改善] パーティ　パーティ画面を使いやすくしました。",
+      "[改善] スマホ画面　南門の画面を使いやすくしました。",
+      "[改善] ステータス　回避率またはダメージ軽減率が上限を超えると、「ステータス」と「ランのステータス」に上限適用前の合計値を括弧内に表示します。",
+      "[改善] ギルドチャット　「フレンド」で設定した名前が優先して表示されます。名前が未設定のメンバーや脱退したプレイヤーはプレイヤーIDで表示されます。",
+      "[改善] 地面スキル　地面の詠唱サークル、アローレインの範囲表示、隕石の落下地点の目印を実際の命中範囲に近づけました。当たり判定は変わりません。",
+      "[改善] 戦闘エフェクト　オフにすると非表示のスキルアニメーションの処理も止まり、負荷が軽くなります。"
+    ]
+  },
+  "2.17.2": {
+    "en": [
+      "[Fix] Fixed an issue that prevented parties from taking part in the New Year Festival.",
+      "[Fix] On mobile, swiping with one finger to move in the plaza or in battle was sometimes mistaken for a two-finger gesture.",
+      "[Fix] If the game can’t verify your entry into a World Boss or Dungeon Boss battle, it now retries once automatically instead of incorrectly reporting that you joined from another window.",
+      "[Fix] On the title screen, you can still choose “Guest” or “Sign out” while your cloud save syncs or if the game can’t confirm your device."
+    ],
+    "es": [
+      "[Arreglo] Se corrigió un problema que impedía participar en grupo en el Festival de Año Nuevo.",
+      "[Arreglo] En móviles, al deslizar un dedo para moverte en la plaza o en combate, el juego a veces interpretaba el movimiento como un gesto de dos dedos.",
+      "[Arreglo] Si el juego no puede verificar tu entrada al combate contra el jefe mundial o el jefe de mazmorra, vuelve a intentarlo una vez de forma automática. Ya no indica por error que entraste desde otra ventana.",
+      "[Arreglo] En la pantalla de inicio puedes seguir eligiendo «Invitado» o «Cerrar sesión» mientras se sincroniza tu partida en la nube o si no se puede confirmar tu dispositivo."
+    ],
+    "pt-BR": [
+      "[Correção] Corrigido um problema que impedia a participação em grupo no Festival de Ano-Novo.",
+      "[Correção] No celular, ao deslizar um dedo para se mover na praça ou em combate, o jogo às vezes interpretava o movimento como um gesto com dois dedos.",
+      "[Correção] Se o jogo não conseguir confirmar sua entrada na batalha contra o chefe mundial ou o chefe de masmorra, ele tenta mais uma vez automaticamente. O jogo não exibe mais o aviso incorreto de que você entrou por outra janela.",
+      "[Correção] Na tela inicial, você ainda pode escolher “Convidado” ou “Sair” durante a sincronização do save na nuvem ou se o jogo não conseguir confirmar seu dispositivo."
+    ],
+    "ja": [
+      "[修正] アマツ年越し祭　パーティーで参加できない不具合を修正しました。",
+      "[修正] スマホ操作　広場や戦闘中に指1本でスワイプして移動すると、指2本のジェスチャーと誤認されることがある不具合を修正しました。",
+      "[修正] ワールドボスとダンジョンボス　一時的に参戦資格を確認できないときは、自動でもう一度確認します。別のウィンドウから参戦したという誤ったメッセージは表示されなくなりました。",
+      "[修正] タイトル画面　クラウドセーブの同期中やプレイ端末を確認できないときも「ゲスト」または「ログアウト」を選べます。"
+    ]
+  },
   "2.17.1": {
     "en": [
       "[New] Talk to the Shrine Maiden in Fountain Plaza or at the South Gate to enter the New Year Festival solo or with a South Gate party. There are no entry requirements. Monsters are Lv. 95–99.",

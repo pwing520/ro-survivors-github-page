@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { battleAccounts } from "./fixtures/battle-artifacts.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
 import { createPkArena } from "../server/pk-arena.mjs";
+import { prepareCombat } from "../server/guild-war-combat.mjs";
 import { pkKit } from "../server/pk-arena-kit.mjs";
 import { PK_HALL, pkNid } from "../ro-survivors-frontend-2026-12-02/extensions/pk-arena/protocol.js";
 import { townRealtimeFixture } from "./fixtures/town-realtime.mjs";
@@ -158,8 +159,30 @@ try {
   const a = await open(url, { ...HEROES[0], early: true });
   const prompt = await openNpc(a); await a.shot("npc"); await prompt.click();
   const status = a.page.locator("#pka-entry-status"), pick = a.page.locator("#pka-entry-pick");
-  await status.filter({ hasText: "公開場今晚 20:30 開放。填房號現在就能進場" }).waitFor(); assert.match(await a.page.locator("#pka-entry-hours").innerText(), /20:30–23:00/);
-  assert.equal(await pick.isDisabled(), true); await a.shot("entry-closed");
+  await status.filter({ hasText: "公開場今晚 20:30 開放。填房號現在就能進場" }).waitFor();
+  assert.equal(await pick.isDisabled(), true);
+  const arenaTab = a.page.getByRole("tab", { name: "PK 混戰" }), rushTab = a.page.getByRole("tab", { name: "送怪戰" });
+  assert.equal(await arenaTab.getAttribute("aria-selected"), "true");
+  assert.equal(await a.page.getByRole("tabpanel").count(), 1);
+  await a.shot("entry-closed");
+  assert.ok(await a.page.locator("#pka-entry-hours").isHidden());
+  await a.page.locator("#pka-entry-info summary").click();
+  assert.match(await a.page.locator("#pka-entry-hours").innerText(), /20:30–23:00/);
+  await a.page.locator("#pka-entry-info summary").click();
+  const tabTop = (await arenaTab.boundingBox()).y;
+  await a.page.locator("#pka-entry-code").fill("PK 12");
+  await arenaTab.press("ArrowRight");
+  assert.ok(await rushTab.evaluate(tab => tab === document.activeElement));
+  assert.equal(await rushTab.getAttribute("aria-selected"), "true");
+  assert.ok(await status.isHidden());
+  assert.equal((await rushTab.boundingBox()).y, tabTop, "switching modes keeps the tabs in place");
+  assert.equal(await a.page.locator("#pka-entry-code").inputValue(), "PK 12");
+  assert.deepEqual(await a.page.locator("#pka-entry [data-pka-rush]:visible:enabled").allTextContents(), ["1v1 送怪戰", "2v2 送怪戰"], "Monster Rush is independent of public arena hours");
+  await a.shot("entry-rush");
+  await rushTab.press("ArrowLeft");
+  assert.ok(await pick.isVisible());
+  assert.equal(await a.page.locator("#pka-entry-code").inputValue(), "PK 12");
+  check("the PK manager switches modes by keyboard and keeps the shared code");
   await a.page.locator("#pka-entry-code").fill("ROOM"); assert.equal(await pick.isDisabled(), false, "a room code works all day");
   await a.page.locator("#pka-entry-code").fill(""); assert.equal(await pick.isDisabled(), true);
   pkClock = () => (24 + 20 - 8) * 36e5 + (30 * 60 + 5) * 1000; // The window notices by itself.
@@ -175,7 +198,19 @@ try {
   const power = await a.page.evaluate(() => window.pkTest.power()); assert.ok(power > 0 && power < 2000, String(power));
   assert.match(await a.page.locator("#pka-entry-level").innerText(), new RegExp(`你的戰力（裝備分數）${power}，公開場會進「未滿 2000」`));
   await a.shot("entry");
-  await a.page.setViewportSize({ width: 390, height: 844 }); await a.shot("entry-phone"); await a.page.setViewportSize({ width: 1280, height: 850 });
+  await a.page.setViewportSize({ width: 390, height: 844 });
+  await a.page.waitForTimeout(250); await a.shot("entry-phone");
+  const phoneTabTop = (await arenaTab.boundingBox()).y;
+  await rushTab.click(); await a.shot("entry-rush-phone");
+  assert.equal((await rushTab.boundingBox()).y, phoneTabTop);
+  await a.page.setViewportSize({ width: 844, height: 390 });
+  await a.page.waitForTimeout(250); await a.shot("entry-rush-landscape");
+  assert.ok(await a.page.locator("#pka-entry form").evaluate(form => form.scrollHeight <= form.clientHeight), "the rush buttons fit on a landscape phone without scrolling");
+  await arenaTab.click(); await a.page.setViewportSize({ width: 1280, height: 850 });
+  await a.page.locator("#pka-entry-info summary").click();
+  assert.ok(await a.page.locator("#pka-entry-hours").isVisible());
+  assert.match(await a.page.locator("#pka-entry-hours").innerText(), /都全天開放/);
+  await a.page.locator("#pka-entry-info summary").click();
   await a.page.locator("#pka-entry-code").fill("<b>"); await a.page.locator("#pka-entry-pick").click();
   assert.match(await a.page.locator("#pka-entry-note").innerText(), /只能用文字/);
   assert.match(await a.page.locator("#pka-entry-team").innerText(), /單獨參戰[\s\S]*最多 3 人/);
@@ -230,16 +265,24 @@ try {
   // --- The party system decides who is on a team. The priest plays on a phone.
   const d = await open(url, HEROES[3], { width: 390, height: 844 }, { isMobile: true, hasTouch: true });
   await Promise.all([atGate(a), atGate(d)]);
-  await partyWindow(a); await partyButton(a, "create").click(); await a.page.locator(".party-members").waitFor();
+  await partyWindow(a); await partyButton(a, "create").click(); await partyButton(a, "confirm").click(); await a.page.locator(".party-members").waitFor();
   const partyCode = await a.page.locator("#party-current-code").inputValue();
   await partyWindow(d); await d.page.locator(".party-more summary").click(); await d.page.locator("#party-room-code").fill(partyCode); await partyButton(d, "join").click();
   await a.page.waitForFunction(() => document.querySelectorAll(".party-members li:not(.party-empty)").length === 2);
   for (const player of [a, d]) { await partyButton(player, "close").click(); await player.page.locator("#npc-dialog").waitFor({ state: "hidden" }); }
   await (await openNpc(d)).click(); await d.page.locator("#pka-entry-status").filter({ hasText: "開放中" }).waitFor();
   assert.match(await d.page.locator("#pka-entry-team").innerText(), /由隊長來這裡報名/); assert.equal(await d.page.locator("#pka-entry-party").isDisabled(), true);
+  await d.page.locator("#pka-entry-tab-rush").tap();
+  assert.equal(await d.page.locator("[data-pka-rush]:visible:disabled").count(), 2, "a member cannot replace the party with a new PvP room");
+  assert.ok(await d.page.locator("#pka-entry-code").isDisabled());
+  await d.page.locator("#pka-entry-tab-arena").tap();
   await d.shot("entry-member"); await d.page.locator("#pka-entry-close").click();
   await (await openNpc(a)).click(); await a.page.locator("#pka-entry-party:not(:disabled)").waitFor();
   assert.equal(await a.page.locator("#pka-entry-pick").isVisible(), false, "the party is not left behind by accident");
+  await a.page.locator("#pka-entry-tab-rush").click();
+  assert.equal(await a.page.locator("[data-pka-rush]:visible:disabled").count(), 2, "a leader cannot replace the party either");
+  assert.ok(await a.page.locator("#pka-entry-code").isDisabled());
+  await a.page.locator("#pka-entry-tab-arena").click();
   await a.page.locator("#pka-entry-code").fill("test 1"); await a.shot("entry-leader"); await a.page.locator("#pka-entry-party").click();
   await a.page.locator(".standalone-party .party-trip-text").filter({ hasText: "房號 TEST 1" }).waitFor();
   await partyWindow(d); await d.page.locator(".standalone-party .party-trip-text").filter({ hasText: /PK 場[\s\S]*房號 TEST 1/ }).waitFor();
@@ -408,6 +451,24 @@ try {
     await a.page.evaluate(slot => window.pkTest.arena().lock(slot), seat("祭司丁").id); assert.equal((await a.state()).locked, null);
     check("the lock can be released, moved with Tab and taken from the standings; allies cannot be locked");
     for (const player of players) await player.shot("fight-" + player.hero.job);
+
+    // --- Cards that fire by chance. Here they always do.
+    const wear = (name, card) => { const p = seat(name); Object.assign(p.stats, card); prepareCombat(p, Date.now(), false); };
+    const fired = new Set(), { send } = seat("巫師乙");
+    seat("巫師乙").send = data => { const m = JSON.parse(data); if (m.t === "f") for (const [card] of m.x ?? []) fired.add(card); if (m.t === "f") for (const [, skill, , byCard] of m.c ?? []) if (byCard) fired.add(skill); send(data); };
+    const look = (player, name) => player.page.evaluate(name => { const { player } = name ? window.pkTest.arena().state.people.find(p => p.name === name).avatar : window.pkTest.world(); return player.stunMark?.visible ? player.stunMark.look : null; }, name);
+    const close = async () => { await put(b, 2000, 1600); await put(a, 2045, 1600); await put(c, 2000, 1650); };
+    await close(); wear("巫師乙", { xmasIceGuard: 1 });
+    await until(async () => { await close(); return await look(b, "騎士甲") === "freeze" && await look(a) === "freeze"; });
+    await Promise.all([a.shot("card-frozen-self"), b.shot("card-frozen-other")]);
+    wear("巫師乙", { xmasIceGuard: 0, darkLordMeteorChance: 1, newYearCloakChance: 1, newYearUmbrella: 1 });
+    wear("騎士甲", { xmasStormGust: 1, newYearBoltChance: 1, sonicBlowChance: 1, newYearBurnChance: 1 });
+    await until(async () => { await close(); return [4318, 4230, 4286, "meteor_storm", "firebolt", "sonic_blow"].every(id => fired.has(id)); }, 40000);
+    await Promise.all([a.shot("card-skills-self"), b.shot("card-skills-other")]);
+    await until(() => a.page.evaluate(() => { const { dmgLog } = window.pkTest.world(); return dmgLog.has("cards") && dmgLog.has("firebolt"); }));
+    wear("騎士甲", { xmasStormGust: 0, newYearBoltChance: 0, sonicBlowChance: 0, newYearBurnChance: 0 });
+    wear("巫師乙", { darkLordMeteorChance: 0, newYearCloakChance: 0, newYearUmbrella: 0 });
+    check("card effects reach both browsers: ice around the frozen player, storms, bolts and the damage list");
   } finally { calm = false; }
 
   // Tapping on a phone locks too.
