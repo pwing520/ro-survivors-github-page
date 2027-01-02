@@ -1,0 +1,113 @@
+name: Integrate fix101 bundle (once)
+on:
+  push:
+    branches: [temp-fix101-bundle]
+    paths: ['.github/workflows/integrate-once.yml']
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Integrate bundle commit onto main
+        run: |
+          python3 - <<'PY'
+          import subprocess, os, sys
+          def run(*a, inp=None, check=True):
+              r = subprocess.run(a, input=inp, capture_output=True, text=True)
+              print('$', ' '.join(a)); print(r.stdout); print(r.stderr, file=sys.stderr)
+              if check and r.returncode: raise SystemExit(r.returncode)
+              return r
+          run('git','config','user.name','pwing520')
+          run('git','config','user.email','pwing520@users.noreply.github.com')
+          run('git','fetch','origin','main','temp-fix101-bundle')
+          run('git','checkout','-B','work','origin/main')
+          bundle = subprocess.check_output(['git','show','origin/temp-fix101-bundle:merge-2.18.1-fix101.bundle'])
+          open('/tmp/fix101.bundle','wb').write(bundle)
+          print('bundle bytes', len(bundle))
+          run('git','bundle','list-heads','/tmp/fix101.bundle',check=False)
+          run('git','bundle','verify','/tmp/fix101.bundle',check=False)
+          TARGET='66f244f8'; BR='fix/merge-2.18.1-fix101'
+          def exists(sha):
+              return subprocess.run(['git','cat-file','-e',sha+'^{commit}']).returncode==0
+          un = run('git','bundle','unbundle','/tmp/fix101.bundle',check=False)
+          if un.returncode==0 and exists(TARGET):
+              commit = run('git','rev-parse',TARGET+'^{commit}').stdout.strip()
+              run('git','log','-1','--stat',commit)
+              parents = run('git','rev-list','--parents','-n','1',commit).stdout.split()[1:]
+              print('parents', parents)
+              if subprocess.run(['git','merge-base','--is-ancestor','origin/main',commit]).returncode==0:
+                  run('git','push','origin',f'+{commit}:refs/heads/{BR}')
+              else:
+                  args=['git','cherry-pick','-X','theirs']
+                  if len(parents)>1: args += ['-m','1']
+                  args.append(commit); run(*args)
+                  run('git','push','origin',f'+HEAD:refs/heads/{BR}')
+              print('DONE direct'); sys.exit(0)
+          print('unbundle failed, reconstructing thin pack')
+          pi = bundle.find(b'PACK'); assert pi>0
+          print(bundle[:pi].decode(errors='replace'))
+          pack = bundle[pi:]
+          r = subprocess.run(['git','index-pack','--fix-thin','--stdin','--keep'],input=pack,capture_output=True)
+          print(r.stdout.decode(), r.stderr.decode())
+          if r.returncode: raise SystemExit('index-pack failed')
+          packhash = r.stdout.decode().strip().splitlines()[-1].strip()
+          idx = f'.git/objects/pack/pack-{packhash}.idx'
+          out = run('git','verify-pack','-v',idx).stdout
+          pack_objs={}; bases={}
+          for line in out.splitlines():
+              p=line.split()
+              if len(p)>=2 and len(p[0])==40 and p[1] in ('commit','tree','blob','tag'):
+                  pack_objs[p[0]]=p[1]
+                  if len(p)>=6 and len(p[5])==40: bases[p[0]]=p[5]
+          print('pack objects', len(pack_objs))
+          assert exists(TARGET), 'target commit not in pack'
+          commit = run('git','rev-parse',TARGET+'^{commit}').stdout.strip()
+          run('git','log','-1','--stat',commit,check=False)
+          def tree(ref):
+              d={}
+              for line in run('git','ls-tree','-r',ref).stdout.splitlines():
+                  meta,path = line.split('\t',1); mode,typ,sha = meta.split(); d[path]=(mode,sha)
+              return d
+          head = tree('HEAD'); theirs_all = tree(commit)
+          changed=[]; missing=[]
+          for path,(mode,sha) in theirs_all.items():
+              if head.get(path)!=(mode,sha):
+                  if sha in pack_objs or subprocess.run(['git','cat-file','-e',sha]).returncode==0:
+                      changed.append(path)
+                  else:
+                      missing.append(path)
+          print('changed available', len(changed))
+          for p in changed: print(' C',p)
+          print('changed missing blob', len(missing))
+          for p in missing: print(' M',p)
+          assert changed, 'no changed files'
+          def build(entries):
+              inp=''.join(f"{m} blob {s}\t{p}\n" for p,(m,s) in sorted(entries.items()))
+              env=dict(os.environ, GIT_INDEX_FILE='/tmp/tmpindex')
+              if os.path.exists('/tmp/tmpindex'): os.remove('/tmp/tmpindex')
+              subprocess.run(['git','update-index','--index-info'],input=inp.encode(),env=env,check=True)
+              return subprocess.check_output(['git','write-tree'],env=env).decode().strip()
+          base_entries=dict(head)
+          for p in changed:
+              mode,sha = theirs_all[p]; base=bases.get(sha)
+              if base and subprocess.run(['git','cat-file','-e',base]).returncode==0:
+                  base_entries[p]=(mode,base)
+              else:
+                  base_entries.pop(p,None)
+          theirs_entries=dict(head)
+          for p in changed: theirs_entries[p]=theirs_all[p]
+          base_tree=build(base_entries); theirs_tree=build(theirs_entries)
+          msg=run('git','log','-1','--format=%B',commit).stdout
+          parent=run('git','commit-tree',base_tree,'-p','HEAD','-m','temp base for fix101').stdout.strip()
+          synth=subprocess.check_output(['git','commit-tree',theirs_tree,'-p',parent],input=msg.encode()).decode().strip()
+          print('synthetic',synth)
+          run('git','cherry-pick','-X','theirs',synth)
+          run('git','diff','--stat','origin/main','HEAD')
+          run('git','push','origin',f'+HEAD:refs/heads/{BR}')
+          print('DONE reconstructed')
+          PY
